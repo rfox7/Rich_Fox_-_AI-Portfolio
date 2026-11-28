@@ -4,4 +4,5 @@ pyodbc>=5.0          # Azure SQL (also needs Microsoft ODBC Driver 18 for SQL Se
 anthropic>=0.40      # optional: Claude for request parsing and reflection
 openai>=1.40         # optional: OpenAI / Azure OpenAI instead of Claude
 matplotlib>=3.7      # learning curve chart
+streamlit>=1.40      # demo web page (app.py)
 pytest>=8.0

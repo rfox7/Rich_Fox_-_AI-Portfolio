@@ -37,6 +37,9 @@ class AgentReport:
     total_reward: float = 0.0
     trace: list[str] = field(default_factory=list)
     fix_rewards: list[tuple[str, str, float]] = field(default_factory=list)  # (error_type, strategy, reward)
+    rows_ready: int = 0          # dry run: rows that passed every check but were not written
+    reflection: str = ""         # the lesson-learned note
+    fixes: list[dict] = field(default_factory=list)  # one entry per fix, for the web page
 
     def __str__(self) -> str:
         return self.message
@@ -244,7 +247,10 @@ class PipelineAgent:
         lines.append("Limits: sales CSVs from the incoming folder only; never deletes data, drops tables or shares credentials.")
         return AgentReport(run.run_id, run.status, "\n".join(lines), run.rows_loaded,
                            run.rows_rejected, run.total_reward, self.trace,
-                           [(s.error_type, s.strategy, s.reward) for s in fixes])
+                           [(s.error_type, s.strategy, s.reward) for s in fixes],
+                           rows_ready=run.rows_ready, reflection=run.reflection,
+                           fixes=[{"problem": s.error_type, "fix": s.strategy, "exploring": bool(s.explored),
+                                   "reward": s.reward, "detail": s.detail} for s in fixes])
 
     def _status_report(self) -> AgentReport:
         runs = self.memory.recent_runs(5)

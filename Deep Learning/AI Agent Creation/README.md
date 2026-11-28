@@ -153,7 +153,8 @@ py main.py "What's the status of the last runs?"
 py main.py                                          # interactive mode with thumbs up/down
 
 py examples/train_bandit.py --episodes 60 --fresh  # learning curve (use SQLite)
-py examples/run_demo.py                             # the 5 demo video scenes
+py examples/run_demo.py                             # the demo scenes in the terminal
+py -m streamlit run app.py                          # the demo web page (opens in your browser)
 py -m pytest                                        # tests
 ```
 
@@ -161,6 +162,7 @@ py -m pytest                                        # tests
 
 ```
 main.py                  command-line entry point
+app.py                   demo web page (Streamlit)
 src/
   config.py              settings from .env
   db.py                  Azure SQL / SQLite connection layer
