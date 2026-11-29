@@ -12,7 +12,7 @@ Final project for ITAI 2374 (Robot Operating System & Platform), Houston City Co
 * Sergio Sanchez
 * Brandon Matias
 
-**Report:** [Technical report](PiDog_Hallway_Patrol_Technical_Report.md) · **Demo video:** [Watch the demo](https://drive.google.com/file/d/1qw8s8pYTEk8JYlpDaW2m0q1NxXwKjsUE/view?usp=sharing)
+**Report:** [Technical report](PiDog_Hallway_Patrol_Technical_Report.md) · **Demo video:** [Watch demo #1](https://drive.google.com/drive/folders/1dh-Ny5agKBL22kB-Y3hfjpoP3P6OcL5A?dmr=1&ec=wgc-drive-%5Bmodule%5D-goto) [Watch demo #2](https://drive.google.com/file/d/1qw8s8pYTEk8JYlpDaW2m0q1NxXwKjsUE/view?usp=sharing)
 
 ## Why plain Python and not ROS 2
 
