@@ -6,6 +6,8 @@
 
 > 🚧 Work in progress. Sections marked TODO are filled in as each module is finished.
 
+📋 **Project plan and task tracker:** [NewsBot 2.0 Final Project Plan (Google Sheets)](https://docs.google.com/spreadsheets/d/1AZ5PbhTM08ntbsAhaXIsWXACejFWmXwYVjbdur8iHg0/edit?pli=1&gid=1584373405#gid=1584373405)
+
 NewsBot 2.0 builds on our [midterm NewsBot](../../ITAI2373-NewsBot-Midterm) (95.1% category accuracy on BBC News). It adds topic discovery, summaries, search by meaning, multiple languages, and a chat-style interface where you can ask questions in plain English.
 
 ---
@@ -55,7 +57,7 @@ ITAI2373-NewsBot-Final/
 | [06_Conversational_Interface.ipynb](notebooks/06_Conversational_Interface.ipynb) | Conversational Interface | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rfox7/Rich_Fox_-_AI-Portfolio/blob/main/Natural%20Language%20Processing/ITAI2373-NewsBot-Final/notebooks/06_Conversational_Interface.ipynb) |
 | [07_System_Integration.ipynb](notebooks/07_System_Integration.ipynb) | System Integration | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rfox7/Rich_Fox_-_AI-Portfolio/blob/main/Natural%20Language%20Processing/ITAI2373-NewsBot-Final/notebooks/07_System_Integration.ipynb) |
 
-In Colab, run the first cell: it clones this repo, installs everything, and asks you to pick `BBC News Train.csv` from your computer.
+In Colab, run the first cell: it clones this repo, installs everything, and asks you to pick `BBC News Train.csv` from your computer. The CC-News articles download from Hugging Face automatically the first time a notebook loads them.
 
 ---
 
@@ -89,8 +91,31 @@ bot.analyze_article("Bank raises rates", "The central bank raised interest rates
 
 ## Datasets
 
-- **BBC News Classification** ([Kaggle](https://www.kaggle.com/competitions/learn-ai-bbc/data)) - 1,440 articles after removing duplicates, 5 categories. Used for classification. Not included in the repo (Kaggle rules).
-- **TODO: second dataset** with dates, normal capitalization and several languages (for trends, NER and multilingual).
+NewsBot uses two datasets, each for what it does best:
+
+| | BBC News | Multilingual CC-News |
+|---|---|---|
+| Source | [Kaggle: BBC News Classification](https://www.kaggle.com/competitions/learn-ai-bbc/data) | [Hugging Face: intfloat/multilingual_cc_news](https://huggingface.co/datasets/intfloat/multilingual_cc_news) |
+| Size used | 1,440 articles (after removing 50 duplicates) | 7,942 articles: English 1,968, Spanish 2,000, German 1,976, Italian 1,998 |
+| Languages | English | English, Spanish, German, Italian |
+| Labels | 5 categories: Sport 342, Business 335, Politics 266, Entertainment 263, Tech 234 | None (topic modeling finds the themes) |
+| Dates | None | Every article, June 2015 – March 2017 |
+| Text | All lowercase | Normal capitalization |
+| Used for | **Classification** | **Topics and sentiment over time, names and relationships (NER), multilingual comparison** |
+| Getting it | Download the CSV from Kaggle into `data/raw/`. Not in this repo (Kaggle rules) | Downloads automatically with `load_ccnews_dataset()` and is saved to `data/processed/` |
+
+**Why a second dataset:** BBC has no dates, is all lowercase and is English only. That blocks tracking topics or sentiment over time, finding names well, and comparing languages.
+
+**How the CC-News sample is picked** (`load_ccnews_dataset()` in `src/data_processing/data_validator.py`):
+1. It scans the dates of each language's full data. The source files are grouped by date, so a plain random sample landed on different months for each language, and some articles had impossible dates such as 1945 or 2053.
+2. It keeps only the months that **all four languages share**, which also removes the bad dates. That gives **16 months between June 2015 and March 2017**.
+3. It takes the **same number of articles from each month** (125 per language per month), so comparisons over time line up across languages.
+
+**Notes on the data**
+- A few months came up slightly short (German in September 2015 and January 2016, Italian in January 2016, English in March 2017), so three languages total a little under 2,000. Compare months using averages or percentages, not raw counts.
+- The months aren't all back to back. The longest unbroken stretch is **January 2016 to January 2017**, which is the best range for trend charts.
+- French was planned but dropped: Hugging Face has no parquet copy of French CC-News. Italian replaced it.
+- CC-News leans toward sports, finance and general news, which reflects the sites it collected, not real-world news balance.
 
 ---
 
@@ -121,12 +146,16 @@ Full details: [docs/individual_contributions.md](docs/individual_contributions.m
 
 ## Limitations and Future Work
 
-TODO
+**Data**
+- The CC-News sample covers only 16 months (2015–2017), so trends show month-to-month changes, not long-term shifts.
+- BBC is the only labelled dataset, so the classifier is trained on English BBC news only.
+
+TODO: model and system limitations, future improvements.
 
 ---
 
 ## Tools and Acknowledgments
 
 - Midterm NewsBot (Sanchez & Fox, October 2026) and the ITAI 2373 starter materials
-- Dataset: BBC News Classification, Kaggle
+- Datasets: BBC News Classification (Kaggle); Multilingual CC-News (intfloat/multilingual_cc_news on Hugging Face, built from Common Crawl news)
 - AI assistants (Claude) were used, as the course allows, to set up the project structure, move midterm code into modules, and help debug. All results come from running the code.
