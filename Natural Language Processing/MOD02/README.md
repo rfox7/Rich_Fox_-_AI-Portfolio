@@ -515,4 +515,4 @@ Module 3 will dive deeper into **audio and speech processing techniques**, build
 
 ---
 
-*[← Back to Natural Language Processing](../NLP_README.md) | [← Back to Portfolio Home](../../PORTFOLIO_README_FINAL.md)*
+*[← Back to Natural Language Processing](../README.md) | [← Back to Portfolio Home](../../README.md)*

@@ -1,0 +1,11 @@
+# License plate detection and recognition
+ultralytics
+easyocr
+opencv-python
+numpy
+pandas
+pyarrow
+roboflow
+ipython
+jupyter
+# A GPU (for example Google Colab T4) is recommended for training.

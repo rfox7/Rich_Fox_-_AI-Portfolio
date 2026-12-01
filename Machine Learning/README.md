@@ -15,8 +15,8 @@ This portfolio documents a comprehensive journey through machine learning — fr
 ### 🗂️ Folder Structure
 
 ```
-Machine_Learning/
-├── ML_README.md                    ← This file (main portfolio index)
+Machine Learning/
+├── README.md                       ← This file (main portfolio index)
 ├── ML_COURSE_INDEX.md              ← Complete 12-lab course overview
 ├── ML_FILE_MANIFEST.txt            ← Detailed inventory of all files
 ├── ML_COMPLETION_SUMMARY.md        ← Project completion summary

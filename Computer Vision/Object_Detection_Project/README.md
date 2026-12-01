@@ -129,6 +129,16 @@ Combining multiple datasets provides:
 
 ---
 
+## 🚀 How to Run
+
+1. Install the packages: `pip install -r requirements.txt` (or run the install cell at the top of the notebook in Google Colab).
+2. Open `Notebooks/license_plate_detector.ipynb` in Jupyter or Google Colab (a GPU runtime is recommended for training).
+3. **Dataset:** the notebook downloads the `yolov8-anpr` dataset from Roboflow. Create a free Roboflow account and set your API key as the `ROBOFLOW_API_KEY` environment variable (or a Colab secret) before running the download cell. A copy of the dataset's validation and test splits and its `data.yaml` is already in `Notebooks/Yolov8-ANPR-1/`.
+4. **Test videos:** download the videos listed in [`Data/ReadME.md`](Data/ReadME.md) and save them in the notebook's `watch_videos` folder.
+5. Run all cells. Detections are saved to `plate_detections.parquet`, and training results go to `runs/detect/`.
+
+---
+
 ## 🎯 Success Metrics
 
 ### **Primary Metric — Detection Accuracy**
@@ -585,4 +595,4 @@ This project successfully implements a **Tier 2 advanced computer vision system*
 
 **Status:** ✅ **PROJECT COMPLETE**
 
-*[← Back to Computer Vision](../../README.md) | [← Back to Portfolio Home](../../../README.md)*
+*[← Back to Computer Vision](../README.md) | [← Back to Portfolio Home](../../README.md)*

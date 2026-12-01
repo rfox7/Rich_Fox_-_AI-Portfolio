@@ -159,4 +159,4 @@ pip install torch torchvision matplotlib pillow tqdm
 
 ---
 
-*[← Back to Computer Vision](../../README.md) | [← Back to Portfolio Home](../../../README.md)*
+*[← Back to Computer Vision](../README.md) | [← Back to Portfolio Home](../../README.md)*

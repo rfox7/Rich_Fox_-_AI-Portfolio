@@ -15,7 +15,7 @@ This portfolio documents a comprehensive journey through modern computer vision 
 ### 🗂️ Folder Structure
 
 ```
-Computer_Vision/
+Computer Vision/
 ├── README.md                    ← This file (main portfolio index)
 ├── COURSE_INDEX.md              ← Complete 12-lab course overview
 ├── FILE_MANIFEST.txt            ← Detailed inventory of all files
@@ -201,7 +201,7 @@ The capstone project synthesizes all 11 labs into a real-world object detection 
 
 ## 📞 Navigation Guide
 
-### **Master Documents** (in Computer_Vision/ folder)
+### **Master Documents** (in the Computer Vision folder)
 - **README.md** (this file) — Portfolio overview & structure
 - **COURSE_INDEX.md** — Detailed 11-lab course guide ⭐ **START HERE**
 - **FILE_MANIFEST.txt** — Complete file inventory

@@ -172,13 +172,13 @@ Top predictive features:
 
 ## 📚 How to Run
 
-```bash
-# Open notebook
-jupyter notebook "MidTerm Project ITAI 1371.ipynb"
+1. Install the packages: `pip install -r requirements.txt`
+2. **Get the data:** unzip `heart_2022_with_nans.csv.zip` (included in this folder).
+3. In the data-loading cell, set `file_path` to where you unzipped `heart_2022_with_nans.csv` (it currently points to my original local folder).
+4. Open the notebook and run all cells:
 
-# Run all cells
-# Follow analysis step-by-step
-# Review results and insights
+```bash
+jupyter notebook "MidTerm Project ITAI 1371.ipynb"
 ```
 
 ---
@@ -189,4 +189,4 @@ This project demonstrates that building ML systems is straightforward technicall
 
 **Status:** ✅ Complete
 
-*[← Back to Machine Learning](../../ML_README.md)*
+*[← Back to Machine Learning](../README.md)*

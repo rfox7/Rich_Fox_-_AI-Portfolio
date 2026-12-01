@@ -1,0 +1,14 @@
+# NewsBot Intelligence System
+pandas
+numpy
+scikit-learn
+nltk
+spacy
+matplotlib
+seaborn
+wordcloud
+plotly
+gradio
+jupyter
+# After installing, download the spaCy English model:
+#   python -m spacy download en_core_web_sm

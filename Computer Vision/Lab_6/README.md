@@ -268,4 +268,4 @@ Lab 6 marks the shift from understanding individual objects to understanding **s
 
 ---
 
-*[← Back to Computer Vision](../../README.md) | [← Back to Portfolio Home](../../../README.md)*
+*[← Back to Computer Vision](../README.md) | [← Back to Portfolio Home](../../README.md)*

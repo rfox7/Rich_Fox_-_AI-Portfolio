@@ -219,4 +219,4 @@ Lab 5 bridges technical proficiency with critical thinking. Yes, we built a fast
 
 ---
 
-*[← Back to Computer Vision](../../README.md) | [← Back to Portfolio Home](../../../README.md)*
+*[← Back to Computer Vision](../README.md) | [← Back to Portfolio Home](../../README.md)*

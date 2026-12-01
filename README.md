@@ -31,7 +31,7 @@ This portfolio documents my comprehensive education in artificial intelligence a
 ### 🖼️ **Computer Vision (ITAI 1378)**
 A complete journey from pixels to autonomous agents
 
-**Location:** `Computer_Vision/`
+**Location:** [`Computer Vision/`](Computer%20Vision/)
 
 **What you'll find:**
 - 12 labs covering image processing through multi-modal AI
@@ -40,7 +40,7 @@ A complete journey from pixels to autonomous agents
 - Ethical focus: Bias in vision models, hallucinations, fairness in AI systems
 - Final project: Real-time object tracking and zone-based analytics
 
-**Start here:** `Computer_Vision/README.md` or `Computer_Vision/COURSE_INDEX.md`
+**Start here:** [`Computer Vision/README.md`](Computer%20Vision/README.md) or [`Computer Vision/COURSE_INDEX.md`](Computer%20Vision/COURSE_INDEX.md)
 
 **Key Topics:**
 - Image processing fundamentals (pixels, convolution, transforms)
@@ -55,16 +55,16 @@ A complete journey from pixels to autonomous agents
 ### 🤖 **Machine Learning (ITAI 1371)**
 A complete ML workflow from fundamentals to ethical deployment
 
-**Location:** `Machine_Learning/`
+**Location:** [`Machine Learning/`](Machine%20Learning/)
 
 **What you'll find:**
 - 12 labs covering ML fundamentals through responsible AI
-- Master guides: ML_README.md, ML_COURSE_INDEX.md, ML_FILE_MANIFEST.txt, ML_COMPLETION_SUMMARY.md
-- Real-world projects: Heart disease prediction (midterm), capstone (in progress)
+- Master guides: README.md, COURSE_INDEX.md, FILE_MANIFEST.txt, COMPLETION_SUMMARY.md
+- Real-world projects: Heart disease prediction (midterm) and a hybrid movie recommendation system (final project)
 - Practical focus: Data, models, evaluation, optimization
 - Ethical framework: Fairness metrics, bias detection, transparency
 
-**Start here:** `Machine_Learning/ML_README.md` or `Machine_Learning/ML_COURSE_INDEX.md`
+**Start here:** [`Machine Learning/README.md`](Machine%20Learning/README.md) or [`Machine Learning/COURSE_INDEX.md`](Machine%20Learning/COURSE_INDEX.md)
 
 **Key Topics:**
 - ML fundamentals & workflow (supervised, unsupervised, reinforcement)
@@ -97,7 +97,7 @@ Applied AI across industries, grounded in real case studies
 - Blockchain integration with AI systems
 - Case study analysis of real-world AI deployments
 
-*In progress: Manufacturing (Module 11) and AGI (Module 12)*
+*All 12 modules complete, including Manufacturing (Module 11) and AGI (Module 12).*
 
 ---
 
@@ -226,10 +226,10 @@ Each course has master documents:
 - `COMPLETION_SUMMARY.md` — Project status and statistics
 
 **Machine Learning:**
-- `ML_README.md` — Quick overview and folder structure
-- `ML_COURSE_INDEX.md` ⭐ — Comprehensive guide with learning arc
-- `ML_FILE_MANIFEST.txt` — Complete file inventory
-- `ML_COMPLETION_SUMMARY.md` — Project status and statistics
+- `README.md` — Quick overview and folder structure
+- `COURSE_INDEX.md` ⭐ — Comprehensive guide with learning arc
+- `FILE_MANIFEST.txt` — Complete file inventory
+- `COMPLETION_SUMMARY.md` — Project status and statistics
 
 ---
 
@@ -322,8 +322,8 @@ Each course has master documents:
 3. Understand the breadth of knowledge
 
 ### **Option 2: Deep Dive (1-2 hours)**
-1. Read COURSE_INDEX.md in Computer_Vision/
-2. Read ML_COURSE_INDEX.md in Machine_Learning/
+1. Read COURSE_INDEX.md in Computer Vision/
+2. Read COURSE_INDEX.md in Machine Learning/
 3. Explore a few lab READMEs that interest you
 4. Understand the learning arc and key concepts
 

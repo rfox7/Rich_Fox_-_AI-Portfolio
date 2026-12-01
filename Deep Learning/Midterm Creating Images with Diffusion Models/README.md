@@ -29,6 +29,17 @@ I trained a class-conditioned diffusion model on Fashion-MNIST and generated clo
 | Training | 30 epochs, batch size 64, Adam, learning rate 0.001 |
 | Best checkpoint | Epoch 25, validation loss 0.0709 |
 
+## How to run
+
+**Google Colab (recommended):**
+1. Open `MD_Notebook_Rich_Fox_ITAI.ipynb` in Google Colab.
+2. Choose **Runtime → Change runtime type → T4 GPU**.
+3. Choose **Runtime → Run all**. Training takes roughly 15–30 minutes on a T4.
+
+**Locally:** install the packages with `pip install -r requirements.txt`, then open the notebook in Jupyter and run all cells. A CUDA GPU is strongly recommended.
+
+**Data:** nothing to download by hand. Fashion-MNIST downloads automatically through `torchvision.datasets.FashionMNIST` the first time the notebook runs. The optional CLIP section downloads the CLIP model on first use.
+
 ## Results
 
 | Measure | Result |

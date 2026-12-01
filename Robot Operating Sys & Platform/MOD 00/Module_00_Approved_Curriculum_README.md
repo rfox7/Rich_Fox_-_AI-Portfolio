@@ -317,4 +317,4 @@ By the end of this course, students will be able to:
 
 ---
 
-*[← Back to Robot Operating System & Platform](../ROS_Platform_README.md) | [← Back to Portfolio Home](../../PORTFOLIO_README_FINAL.md)*
+*[← Back to Robot Operating System & Platform](../README.md) | [← Back to Portfolio Home](../../README.md)*

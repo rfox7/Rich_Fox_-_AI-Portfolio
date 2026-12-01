@@ -63,6 +63,15 @@ Build a recommendation system that can predict which movies a user will rate hig
 
 ---
 
+## 🚀 How to Run
+
+1. Install the packages: `pip install -r requirements.txt`
+2. **Get the data:** download the MovieLens 32M dataset (`ml-32m.zip`) from [GroupLens](https://grouplens.org/datasets/movielens/) and unzip it. The data files are not stored in this repo because of their size.
+3. Put `movies.csv` and `ratings.csv` in `C:\Data\`, or change the two `read_csv` paths in the data-loading cell to where you saved them. `ratings.csv` is read in chunks to keep memory use down.
+4. Open `Final_Project.ipynb` in Jupyter and choose **Run All**.
+
+---
+
 ## 🏗️ Solution Architecture
 
 ### **Three-Method Hybrid System**
@@ -461,4 +470,4 @@ This project successfully implements a **hybrid movie recommendation system** th
 
 **Status:** ✅ **PROJECT COMPLETE**
 
-*[← Back to Machine Learning](../../ML_README.md) | [← Back to Portfolio Home](../../../PORTFOLIO_README_FINAL.md)*
+*[← Back to Machine Learning](../README.md) | [← Back to Portfolio Home](../../README.md)*

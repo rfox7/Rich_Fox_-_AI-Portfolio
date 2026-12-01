@@ -304,4 +304,4 @@ Microsoft. (2024). AI in manufacturing: Transforming operations with intelligenc
 
 **Status:** ✅ **COMPLETE**
 
-*[← Back to Portfolio Home](../../../PORTFOLIO_README_FINAL.md)*
+*[← Back to Portfolio Home](../../README.md)*

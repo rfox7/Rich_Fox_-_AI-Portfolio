@@ -43,6 +43,7 @@ The notebook walks through every step (Modules 1–8 of the course) and then com
 3. Click **Runtime → Run all**.
 
 **Option 2: Locally (VS Code or Jupyter)**
+0. Install the packages with `pip install -r requirements.txt`, then `python -m spacy download en_core_web_sm`.
 1. Put `BBC News Train.csv` in the same folder as the notebook.
 2. Open the notebook and click **Run All**. The first cell installs any missing packages.
 

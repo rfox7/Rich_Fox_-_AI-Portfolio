@@ -356,4 +356,4 @@ The future of AI isn't about building bigger models — it's about composing the
 
 ---
 
-*[← Back to Computer Vision](../../README.md) | [← Back to Portfolio Home](../../../README.md)*
+*[← Back to Computer Vision](../README.md) | [← Back to Portfolio Home](../../README.md)*

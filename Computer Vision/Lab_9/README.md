@@ -296,4 +296,4 @@ Your responsibility as an AI practitioner: ensure that when you close this loop,
 
 ---
 
-*[← Back to Computer Vision](../../README.md) | [← Back to Portfolio Home](../../../README.md)*
+*[← Back to Computer Vision](../README.md) | [← Back to Portfolio Home](../../README.md)*

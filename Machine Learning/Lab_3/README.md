@@ -106,4 +106,4 @@ The 6-step workflow applies to every ML problem. Understanding which learning ty
 
 **Status:** ✅ Complete
 
-*[← Back to Machine Learning](../../ML_README.md)*
+*[← Back to Machine Learning](../README.md)*

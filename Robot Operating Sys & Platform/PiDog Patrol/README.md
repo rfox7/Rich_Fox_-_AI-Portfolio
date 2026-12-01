@@ -89,7 +89,10 @@ face is centered, then saves the full photo plus a close-up of the face (`..._fa
 
 ## Setup
 
-1. Make sure the normal SunFounder PiDog setup works (a demo runs and the dog moves).
+1. Make sure the normal SunFounder PiDog setup works (a demo runs and the dog moves). `requirements.txt`
+   lists the Python packages; the robot libraries (`pidog`, `robot_hat`, `vilib`) come from the SunFounder setup.
+   **Data:** there is no dataset to download. The dog writes its own log while it runs, and `events.csv` here
+   holds our 30 logged test runs.
 2. Check that OpenCV can read markers:
    ```bash
    python3 -c "import cv2; print(cv2.__version__, hasattr(cv2, 'aruco'))"

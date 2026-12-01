@@ -1,0 +1,12 @@
+# Midterm: diffusion model on Fashion-MNIST
+# Easiest: run in Google Colab with a T4 GPU (torch is already installed there).
+torch
+torchvision
+numpy
+matplotlib
+tqdm
+einops
+# Optional CLIP scoring section
+ftfy
+regex
+git+https://github.com/openai/CLIP.git

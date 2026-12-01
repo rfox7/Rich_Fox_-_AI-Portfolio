@@ -279,4 +279,4 @@ Lab 8 shifts focus from *recognition* (Labs 1–6) to *understanding* — VLMs t
 
 ---
 
-*[← Back to Computer Vision](../../README.md) | [← Back to Portfolio Home](../../../README.md)*
+*[← Back to Computer Vision](../README.md) | [← Back to Portfolio Home](../../README.md)*

@@ -544,4 +544,4 @@ Every robotic system needs a power supply enabling seamless operation of all com
 
 ---
 
-*[← Back to Robot Operating System & Platform](../ROS_Platform_README.md) | [← Back to Portfolio Home](../../PORTFOLIO_README_FINAL.md)*
+*[← Back to Robot Operating System & Platform](../README.md) | [← Back to Portfolio Home](../../README.md)*

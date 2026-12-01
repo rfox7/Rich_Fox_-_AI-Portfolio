@@ -123,4 +123,4 @@ Simple models often work well. Linear regression and logistic regression are fou
 
 **Status:** ✅ Complete
 
-*[← Back to Machine Learning](../../ML_README.md)*
+*[← Back to Machine Learning](../README.md)*

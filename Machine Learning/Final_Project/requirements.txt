@@ -1,0 +1,8 @@
+# Hybrid movie recommendation system
+pandas
+numpy
+scipy
+scikit-learn
+matplotlib
+seaborn
+jupyter

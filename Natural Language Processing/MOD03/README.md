@@ -743,4 +743,4 @@ Module 4 will explore **representation techniques for both text and audio data**
 
 ---
 
-*[← Back to Natural Language Processing](../NLP_README.md) | [← Back to Portfolio Home](../../PORTFOLIO_README_FINAL.md)*
+*[← Back to Natural Language Processing](../README.md) | [← Back to Portfolio Home](../../README.md)*

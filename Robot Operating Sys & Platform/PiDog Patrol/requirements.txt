@@ -1,0 +1,8 @@
+# PiDog Hallway Patrol
+# Runs on the SunFounder PiDog V2 (Raspberry Pi). The robot libraries below come from the
+# SunFounder setup (robot-hat, vilib, pidog) and are not on PyPI; install them by following
+# https://docs.sunfounder.com/projects/pidog/en/latest/ before running this project.
+#   robot_hat, vilib, pidog, lgpio
+opencv-contrib-python   # cv2 with the aruco module (usually installed by vilib)
+Pillow
+# analyze_runs.py uses only the Python standard library and also runs on a laptop.

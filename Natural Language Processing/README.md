@@ -634,9 +634,9 @@ By the end, you won't just understand NLP concepts — **you'll be able to build
 
 ## 🔗 Navigation
 
-- [← Back to Portfolio Home](../../PORTFOLIO_README_FINAL.md)
-- [Computer Vision Course](../Computer_Vision/README.md)
-- [Machine Learning Course](../Machine_Learning/ML_README.md)
+- [← Back to Portfolio Home](../README.md)
+- [Computer Vision Course](../Computer%20Vision/README.md)
+- [Machine Learning Course](../Machine%20Learning/README.md)
 
 ---
 

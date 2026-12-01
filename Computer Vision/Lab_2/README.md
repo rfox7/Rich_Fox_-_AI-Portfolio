@@ -267,7 +267,7 @@ These questions show Rich's maturity — not just learning the what/how, but ask
 ## How to Run
 
 ```bash
-cd "Computer_Vision/Lab_2"
+cd "Computer Vision/Lab_2"
 jupyter notebook L02_Fox_Rich_ITAI1378.ipynb
 ```
 
@@ -355,4 +355,4 @@ Rich's journey from "pictures are just pictures" to "I can manipulate images as 
 
 ---
 
-*[← Back to Computer Vision](../../README.md) | [← Back to Portfolio Home](../../../README.md)*
+*[← Back to Computer Vision](../README.md) | [← Back to Portfolio Home](../../README.md)*
