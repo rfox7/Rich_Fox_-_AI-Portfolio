@@ -68,7 +68,7 @@ EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 # ---------------------------------------------------------------------------
 # Multilingual
 # ---------------------------------------------------------------------------
-SUPPORTED_LANGUAGES = ["en", "es", "fr", "de"]
+SUPPORTED_LANGUAGES = ["en", "es", "de", "it"]  # all from Multilingual CC-News
 DEFAULT_TARGET_LANGUAGE = "en"
 # MarianMT model name pattern, e.g. Helsinki-NLP/opus-mt-es-en
 TRANSLATION_MODEL_PATTERN = "Helsinki-NLP/opus-mt-{src}-{tgt}"

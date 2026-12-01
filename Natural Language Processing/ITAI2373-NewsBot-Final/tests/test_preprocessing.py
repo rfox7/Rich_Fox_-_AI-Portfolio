@@ -44,18 +44,19 @@ def test_validator_report_flags_missing_dates():
 
 
 def test_clean_ccnews_maps_columns_and_drops_bad_rows():
-    long_text = "Le gouvernement a annoncé une nouvelle loi. " * 20
+    long_text = "Il governo ha annunciato una nuova legge. " * 20
     raw = pd.DataFrame({
-        "title": ["Nouvelle loi", "Sans date", "", "Trop court", "Nouvelle loi copie"],
-        "maintext": [long_text, long_text + "x", long_text + "y", "trois mots seulement", long_text],
-        "url": ["https://www.lemonde.fr/a", "https://lemonde.fr/b", "https://x.fr/c",
-                "https://x.fr/d", "https://x.fr/e"],
+        "title": ["Nuova legge", "Senza data", "", "Troppo corto", "Nuova legge copia"],
+        "maintext": [long_text, long_text + "x", long_text + "y", "solo tre parole", long_text],
+        "url": ["https://www.corriere.it/a", "https://corriere.it/b", "https://x.it/c",
+                "https://x.it/d", "https://x.it/e"],
         "date_publish": ["2019-05-31 10:00:00", None, "2019-06-01", "2019-06-02", "2019-06-03"],
     })
-    df = clean_ccnews(raw, "fr")
+    df = clean_ccnews(raw, "it")
     assert len(df) == 1                       # no date, no title, too short, duplicate all dropped
     row = df.iloc[0]
-    assert row["source"] == "lemonde.fr"      # domain without www.
-    assert row["language"] == "fr"
+    assert row["source"] == "corriere.it"      # domain without www.
+    assert row["language"] == "it"
     assert str(row["date"].date()) == "2019-05-31"
     assert set(STANDARD_COLUMNS) - {"article_id"} <= set(df.columns)
+
