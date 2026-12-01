@@ -88,7 +88,8 @@ def _sample_ccnews_language(language, n_articles, n_chunks, seed, min_words):
     root = f"datasets/{CCNEWS_REPO}@{CCNEWS_REVISION.replace('/', '%2F')}/{language}"
     files = sorted(fs.glob(f"{root}/**/*.parquet"))
     if not files:
-        raise FileNotFoundError(f"No CC-News parquet files found for language '{language}'.")
+        raise FileNotFoundError(
+            f"No CC-News parquet copy for language '{language}' (French, for example, has none).")
 
     rng = random.Random(seed)
     # every (file, row group) pair, then pick n_chunks of them at random
@@ -127,40 +128,50 @@ def load_ccnews_dataset(languages=None, n_per_language: int = 2000, n_chunks: in
                         use_cache: bool = True) -> pd.DataFrame:
     """Load a random, dated sample of Multilingual CC-News articles.
 
-    The first run downloads from Hugging Face (a few minutes) and saves a copy to
-    data/processed/; later runs load that copy instantly.
+    The first run downloads from Hugging Face (about 15 seconds per language) and
+    saves one file per language in data/processed/; later runs load those copies
+    instantly. A language that Hugging Face has no parquet copy for (French, for
+    example) is skipped with a warning instead of stopping the whole load.
 
     Args:
-        languages: Language codes, default settings.SUPPORTED_LANGUAGES (en, es, fr, de).
+        languages: Language codes, default settings.SUPPORTED_LANGUAGES (en, es, de, it).
         n_per_language: Articles to keep per language.
-        n_chunks: How many random row groups to read per language (more = more variety).
+        n_chunks: How many random row groups to spread the sample over (more = more variety).
         min_words: Skip very short articles.
         seed: Random seed so the sample is the same every time.
-        use_cache: Load/save the copy in data/processed/.
+        use_cache: Load/save the per-language copies in data/processed/.
 
     Returns:
         DataFrame with article_id, title, content, category, date, source, language.
     """
     languages = list(languages or settings.SUPPORTED_LANGUAGES)
-    cache = (settings.PROCESSED_DATA_DIR /
-             f"ccnews_{'-'.join(languages)}_{n_per_language}_seed{seed}.parquet")
-    if use_cache and cache.exists():
-        logger.info("Loading cached CC-News sample from %s", cache)
-        return pd.read_parquet(cache)
-
-    frames = []
+    frames, skipped = [], []
     for lang in languages:
+        cache = settings.PROCESSED_DATA_DIR / f"ccnews_{lang}_{n_per_language}_seed{seed}.parquet"
+        if use_cache and cache.exists():
+            logger.info("Loading cached %s sample from %s", lang, cache.name)
+            frames.append(pd.read_parquet(cache))
+            continue
+
         logger.info("Sampling %d %s articles from CC-News...", n_per_language, lang)
-        part = _sample_ccnews_language(lang, n_per_language, n_chunks, seed, min_words)
+        try:
+            part = _sample_ccnews_language(lang, n_per_language, n_chunks, seed, min_words)
+        except FileNotFoundError as err:
+            logger.warning("Skipping '%s': %s", lang, err)
+            skipped.append(lang)
+            continue
         part["article_id"] = [f"ccnews_{lang}_{i:05d}" for i in range(len(part))]
+        part = part[STANDARD_COLUMNS]
+        if use_cache:
+            settings.PROCESSED_DATA_DIR.mkdir(parents=True, exist_ok=True)
+            part.to_parquet(cache, index=False)
         frames.append(part)
 
-    df = pd.concat(frames, ignore_index=True)[STANDARD_COLUMNS]
-    if use_cache:
-        settings.PROCESSED_DATA_DIR.mkdir(parents=True, exist_ok=True)
-        df.to_parquet(cache, index=False)
-        logger.info("Saved %d articles to %s", len(df), cache)
-    return df
+    if not frames:
+        raise FileNotFoundError(f"No CC-News data could be loaded for {languages}.")
+    if skipped:
+        logger.warning("Loaded without: %s", ", ".join(skipped))
+    return pd.concat(frames, ignore_index=True)
 
 
 def load_all_datasets(**ccnews_kwargs) -> pd.DataFrame:
