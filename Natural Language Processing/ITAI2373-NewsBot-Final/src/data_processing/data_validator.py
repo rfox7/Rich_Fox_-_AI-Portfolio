@@ -72,12 +72,78 @@ def clean_ccnews(raw: pd.DataFrame, language: str, min_words: int = 80) -> pd.Da
     return df.reset_index(drop=True)
 
 
-def _sample_ccnews_language(language, n_articles, n_chunks, seed, min_words):
-    """Read random chunks (row groups) from several parquet files for one language.
+def _ccnews_files(fs, language):
+    """Paths of the parquet files for one language (empty list if there is no copy)."""
+    root = f"datasets/{CCNEWS_REPO}@{CCNEWS_REVISION.replace('/', '%2F')}/{language}"
+    return sorted(fs.glob(f"{root}/**/*.parquet"))
 
-    The files are grouped by website and date, so reading only the top of one
-    file gives a narrow sample. Spreading the reads across files and row groups
-    gives a mix of sources and dates.
+
+def ccnews_month_coverage(language: str, use_cache: bool = True) -> pd.DataFrame:
+    """Which months a language's full CC-News data covers, and where to find them.
+
+    Reads only the date column of every file (small and quick) and returns one
+    row per (file, row group, month) with the number of articles. Saved to
+    data/processed/ so it is only worked out once.
+    """
+    import pyarrow.parquet as pq
+    from huggingface_hub import HfFileSystem
+
+    cache = settings.PROCESSED_DATA_DIR / f"ccnews_coverage_{language}.parquet"
+    if use_cache and cache.exists():
+        return pd.read_parquet(cache)
+
+    fs = HfFileSystem()
+    files = _ccnews_files(fs, language)
+    if not files:
+        raise FileNotFoundError(
+            f"No CC-News parquet copy for language '{language}' (French, for example, has none).")
+
+    rows = []
+    for path in files:
+        with fs.open(path, "rb") as fh:
+            pf = pq.ParquetFile(fh)
+            dates = pd.to_datetime(pf.read(columns=["date_publish"]).column(0).to_pandas(),
+                                   errors="coerce")
+            start = 0
+            for group in range(pf.num_row_groups):
+                n = pf.metadata.row_group(group).num_rows
+                months = dates.iloc[start:start + n].dt.to_period("M").value_counts()
+                rows += [(path, group, str(m), int(c)) for m, c in months.items()]
+                start += n
+        logger.info("  %s: scanned dates in %s", language, path.split("/")[-1])
+
+    coverage = pd.DataFrame(rows, columns=["file", "row_group", "month", "articles"])
+    if use_cache:
+        settings.PROCESSED_DATA_DIR.mkdir(parents=True, exist_ok=True)
+        coverage.to_parquet(cache, index=False)
+    return coverage
+
+
+def shared_months(languages, min_articles_per_month: int = 500,
+                  start_date: str = None, end_date: str = None) -> list:
+    """Months where EVERY language has at least ``min_articles_per_month`` articles.
+
+    This drops impossible dates (1945, 2053...) and months that only one or two
+    languages cover, so comparisons over time line up across languages.
+    """
+    per_lang = {}
+    for lang in languages:
+        totals = ccnews_month_coverage(lang).groupby("month")["articles"].sum()
+        per_lang[lang] = set(totals[totals >= min_articles_per_month].index)
+    months = set.intersection(*per_lang.values()) if per_lang else set()
+    if start_date:
+        months = {m for m in months if m >= str(pd.Period(start_date, "M"))}
+    if end_date:
+        months = {m for m in months if m <= str(pd.Period(end_date, "M"))}
+    return sorted(months)
+
+
+def _sample_ccnews_language(language, months, n_articles, seed, min_words):
+    """Take the same number of articles from each month for one language.
+
+    For each month, reads random row groups that contain that month and keeps
+    only that month's articles, until the month's share is filled. Reading many
+    row groups also mixes in more news sites.
     """
     import random
 
@@ -85,81 +151,98 @@ def _sample_ccnews_language(language, n_articles, n_chunks, seed, min_words):
     from huggingface_hub import HfFileSystem
 
     fs = HfFileSystem()
-    root = f"datasets/{CCNEWS_REPO}@{CCNEWS_REVISION.replace('/', '%2F')}/{language}"
-    files = sorted(fs.glob(f"{root}/**/*.parquet"))
-    if not files:
-        raise FileNotFoundError(
-            f"No CC-News parquet copy for language '{language}' (French, for example, has none).")
-
     rng = random.Random(seed)
-    # every (file, row group) pair, then pick n_chunks of them at random
-    chunks = []
-    for path in files:
-        with fs.open(path, "rb") as fh:
-            chunks += [(path, g) for g in range(pq.ParquetFile(fh).num_row_groups)]
-    rng.shuffle(chunks)
+    coverage = ccnews_month_coverage(language)
+    per_month = -(-n_articles // len(months))  # ceiling division
+    # take at most ~1/4 of a month's share from any one row group, for variety
+    per_group = max(10, per_month // 4)
 
-    # Take an even share from each chunk; keep reading more chunks (in random
-    # order) until there are enough articles, since some row groups are small.
-    per_chunk = -(-n_articles // min(n_chunks, len(chunks)))  # ceiling division
-    parts, total = [], 0
-    for path, group in chunks:
-        with fs.open(path, "rb") as fh:
-            table = pq.ParquetFile(fh).read_row_group(group, columns=CCNEWS_COLUMNS)
-        part = clean_ccnews(table.to_pandas(), language, min_words)
-        part = part.sample(n=min(per_chunk, len(part)), random_state=seed)
-        parts.append(part)
-        total += len(part)
-        logger.info("  %s: %s row group %d -> %d articles", language, path.split("/")[-1],
-                    group, len(part))
-        if total >= n_articles:
-            break
-    if total < n_articles:
-        logger.warning("Only found %d usable %s articles (asked for %d)",
-                       total, language, n_articles)
+    parts = []
+    for month in months:
+        groups = coverage[(coverage["month"] == month) & (coverage["articles"] >= 10)]
+        groups = list(groups[["file", "row_group"]].itertuples(index=False, name=None))
+        rng.shuffle(groups)
+        got = []
+        for path, group in groups:
+            with fs.open(path, "rb") as fh:
+                table = pq.ParquetFile(fh).read_row_group(group, columns=CCNEWS_COLUMNS)
+            part = clean_ccnews(table.to_pandas(), language, min_words)
+            part = part[part["date"].dt.to_period("M").astype(str) == month]
+            got.append(part.sample(n=min(per_group, len(part)), random_state=seed))
+            if sum(len(g) for g in got) >= per_month:
+                break
+        month_df = pd.concat(got, ignore_index=True) if got else pd.DataFrame()
+        if len(month_df) < per_month:
+            logger.warning("  %s %s: only %d usable articles (wanted %d)",
+                           language, month, len(month_df), per_month)
+        if len(month_df):
+            parts.append(month_df.sample(n=min(per_month, len(month_df)), random_state=seed))
+        logger.info("  %s %s: %d articles from %d row groups", language, month,
+                    len(parts[-1]) if len(month_df) else 0, len(got))
 
-    df = pd.concat(parts, ignore_index=True)
-    df = df.drop_duplicates(subset="content")
+    df = pd.concat(parts, ignore_index=True).drop_duplicates(subset="content")
     return df.sample(n=min(n_articles, len(df)), random_state=seed).reset_index(drop=True)
 
 
-def load_ccnews_dataset(languages=None, n_per_language: int = 2000, n_chunks: int = 12,
-                        min_words: int = 80, seed: int = settings.RANDOM_STATE,
-                        use_cache: bool = True) -> pd.DataFrame:
-    """Load a random, dated sample of Multilingual CC-News articles.
+def load_ccnews_dataset(languages=None, n_per_language: int = 2000,
+                        start_date: str = None, end_date: str = None,
+                        min_articles_per_month: int = 500, min_words: int = 80,
+                        seed: int = settings.RANDOM_STATE, use_cache: bool = True) -> pd.DataFrame:
+    """Load a dated CC-News sample that lines up across languages month by month.
 
-    The first run downloads from Hugging Face (about 15 seconds per language) and
-    saves one file per language in data/processed/; later runs load those copies
-    instantly. A language that Hugging Face has no parquet copy for (French, for
-    example) is skipped with a warning instead of stopping the whole load.
+    Steps:
+        1. For each language, scan the dates of the full data (once; saved to data/processed/).
+        2. Keep only months that every language covers well (``shared_months``).
+        3. Take the same number of articles from each of those months, per language.
+
+    The first run takes a few minutes; later runs load the saved copies instantly.
+    A language Hugging Face has no parquet copy for (French, for example) is
+    skipped with a warning.
 
     Args:
         languages: Language codes, default settings.SUPPORTED_LANGUAGES (en, es, de, it).
-        n_per_language: Articles to keep per language.
-        n_chunks: How many random row groups to spread the sample over (more = more variety).
+        n_per_language: Articles to keep per language (split evenly across months).
+        start_date, end_date: Optional limits, e.g. "2016-09-01", "2017-03-31".
+        min_articles_per_month: A month counts as covered when each language has
+            at least this many articles in it in the full data.
         min_words: Skip very short articles.
         seed: Random seed so the sample is the same every time.
-        use_cache: Load/save the per-language copies in data/processed/.
+        use_cache: Load/save the copies in data/processed/.
 
     Returns:
         DataFrame with article_id, title, content, category, date, source, language.
     """
     languages = list(languages or settings.SUPPORTED_LANGUAGES)
-    frames, skipped = [], []
+
+    available, skipped = [], []
     for lang in languages:
-        cache = settings.PROCESSED_DATA_DIR / f"ccnews_{lang}_{n_per_language}_seed{seed}.parquet"
+        try:
+            ccnews_month_coverage(lang, use_cache=use_cache)
+            available.append(lang)
+        except FileNotFoundError as err:
+            logger.warning("Skipping '%s': %s", lang, err)
+            skipped.append(lang)
+    if not available:
+        raise FileNotFoundError(f"No CC-News data could be loaded for {languages}.")
+
+    months = shared_months(available, min_articles_per_month, start_date, end_date)
+    if not months:
+        raise ValueError(
+            f"No month where all of {available} have {min_articles_per_month}+ articles. "
+            "Try a lower min_articles_per_month or fewer languages.")
+    logger.info("Shared months for %s: %s to %s (%d months)",
+                ", ".join(available), months[0], months[-1], len(months))
+
+    frames = []
+    for lang in available:
+        key = f"{months[0]}_{months[-1]}_{len(months)}m"
+        cache = settings.PROCESSED_DATA_DIR / f"ccnews_{lang}_{n_per_language}_{key}_seed{seed}.parquet"
         if use_cache and cache.exists():
             logger.info("Loading cached %s sample from %s", lang, cache.name)
             frames.append(pd.read_parquet(cache))
             continue
-
-        logger.info("Sampling %d %s articles from CC-News...", n_per_language, lang)
-        try:
-            part = _sample_ccnews_language(lang, n_per_language, n_chunks, seed, min_words)
-        except FileNotFoundError as err:
-            logger.warning("Skipping '%s': %s", lang, err)
-            skipped.append(lang)
-            continue
+        logger.info("Sampling %d %s articles across %d months...", n_per_language, lang, len(months))
+        part = _sample_ccnews_language(lang, months, n_per_language, seed, min_words)
         part["article_id"] = [f"ccnews_{lang}_{i:05d}" for i in range(len(part))]
         part = part[STANDARD_COLUMNS]
         if use_cache:
@@ -167,8 +250,6 @@ def load_ccnews_dataset(languages=None, n_per_language: int = 2000, n_chunks: in
             part.to_parquet(cache, index=False)
         frames.append(part)
 
-    if not frames:
-        raise FileNotFoundError(f"No CC-News data could be loaded for {languages}.")
     if skipped:
         logger.warning("Loaded without: %s", ", ".join(skipped))
     return pd.concat(frames, ignore_index=True)
