@@ -1,0 +1,43 @@
+"""Tests for sentiment and the category classifier."""
+
+import pytest
+
+from src.analysis.classifier import AdvancedNewsClassifier
+from src.analysis.sentiment_analyzer import SentimentEvolutionTracker
+
+
+def test_sentiment_labels():
+    tracker = SentimentEvolutionTracker()
+    assert tracker.analyze_sentiment("A wonderful, joyful victory!")["sentiment_label"] == "positive"
+    assert tracker.analyze_sentiment("A terrible, tragic disaster.")["sentiment_label"] == "negative"
+    assert tracker.analyze_sentiment("")["sentiment_label"] == "neutral"
+
+
+@pytest.fixture
+def trained_classifier(sample_df, monkeypatch):
+    # small sample: relax TF-IDF limits so the vocabulary isn't empty
+    monkeypatch.setattr("config.settings.TFIDF_MIN_DF", 1)
+    monkeypatch.setattr("config.settings.TFIDF_MAX_DF", 1.0)
+    clf = AdvancedNewsClassifier()
+    clf.train(sample_df["title"], sample_df["content"], sample_df["category"], run_cv=False)
+    return clf
+
+
+def test_predict_with_confidence_structure(trained_classifier):
+    result = trained_classifier.predict_with_confidence(
+        "Team wins cup", "The club won the championship final with a late goal.")
+    assert result["category"] in ("Sport", "Business")
+    assert 0.0 <= result["confidence"] <= 1.0
+    assert abs(sum(result["probabilities"].values()) - 1.0) < 0.01
+    assert isinstance(result["needs_review"], bool)
+
+
+def test_explain_prediction_returns_words(trained_classifier):
+    words = trained_classifier.explain_prediction(
+        "Profits rise", "The company reported record profits and shares rose.")
+    assert all(isinstance(w, str) and isinstance(s, float) for w, s in words)
+
+
+def test_predict_before_training_raises():
+    with pytest.raises(RuntimeError):
+        AdvancedNewsClassifier().predict_with_confidence("t", "c")

@@ -1,0 +1,92 @@
+"""
+NewsBot 2.0 - Configuration settings.
+
+All paths, model names and thresholds live here so nothing is hard-coded
+inside the src/ modules. Change a value here and every module picks it up.
+"""
+
+import os
+from pathlib import Path
+
+# ---------------------------------------------------------------------------
+# Paths
+# ---------------------------------------------------------------------------
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = PROJECT_ROOT / "data"
+RAW_DATA_DIR = DATA_DIR / "raw"
+PROCESSED_DATA_DIR = DATA_DIR / "processed"
+MODELS_DIR = DATA_DIR / "models"
+RESULTS_DIR = DATA_DIR / "results"
+
+BBC_DATASET_PATH = RAW_DATA_DIR / "BBC News Train.csv"
+
+# ---------------------------------------------------------------------------
+# Preprocessing
+# ---------------------------------------------------------------------------
+MIN_TOKEN_LENGTH = 3  # tokens shorter than this are dropped (midterm used > 2)
+
+# ---------------------------------------------------------------------------
+# TF-IDF (same values as the midterm)
+# ---------------------------------------------------------------------------
+TFIDF_MAX_FEATURES = 3000
+TFIDF_NGRAM_RANGE = (1, 2)
+TFIDF_MIN_DF = 3
+TFIDF_MAX_DF = 0.85
+
+# ---------------------------------------------------------------------------
+# Classification
+# ---------------------------------------------------------------------------
+RANDOM_STATE = 42
+TEST_SIZE = 0.20
+CV_FOLDS = 5
+LOW_CONFIDENCE_THRESHOLD = 0.70  # below this, the article is flagged for human review
+
+# ---------------------------------------------------------------------------
+# Sentiment (VADER thresholds)
+# ---------------------------------------------------------------------------
+SENTIMENT_POSITIVE_THRESHOLD = 0.05
+SENTIMENT_NEGATIVE_THRESHOLD = -0.05
+
+# ---------------------------------------------------------------------------
+# NER
+# ---------------------------------------------------------------------------
+SPACY_MODEL = "en_core_web_sm"
+KEY_ENTITY_LABELS = ["PERSON", "ORG", "GPE"]
+
+# ---------------------------------------------------------------------------
+# Topic modeling
+# ---------------------------------------------------------------------------
+N_TOPICS = 10
+TOPIC_METHOD = "lda"  # "lda" or "nmf"
+
+# ---------------------------------------------------------------------------
+# Language models (Hugging Face model names)
+# ---------------------------------------------------------------------------
+SUMMARIZER_MODEL = "facebook/bart-large-cnn"
+EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+
+# ---------------------------------------------------------------------------
+# Multilingual
+# ---------------------------------------------------------------------------
+SUPPORTED_LANGUAGES = ["en", "es", "fr", "de"]
+DEFAULT_TARGET_LANGUAGE = "en"
+# MarianMT model name pattern, e.g. Helsinki-NLP/opus-mt-es-en
+TRANSLATION_MODEL_PATTERN = "Helsinki-NLP/opus-mt-{src}-{tgt}"
+
+# ---------------------------------------------------------------------------
+# Conversation
+# ---------------------------------------------------------------------------
+SUPPORTED_INTENTS = ["search", "summarize", "analyze", "compare", "explain", "help"]
+MAX_SEARCH_RESULTS = 5
+
+# ---------------------------------------------------------------------------
+# API keys (read from environment variables - never commit real keys)
+# See config/api_keys_template.txt
+# ---------------------------------------------------------------------------
+NEWS_API_KEY = os.getenv("NEWS_API_KEY", "")
+HF_TOKEN = os.getenv("HF_TOKEN", "")
+
+# ---------------------------------------------------------------------------
+# Logging
+# ---------------------------------------------------------------------------
+LOG_LEVEL = os.getenv("NEWSBOT_LOG_LEVEL", "INFO")

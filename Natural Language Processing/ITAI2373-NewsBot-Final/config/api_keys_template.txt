@@ -1,0 +1,10 @@
+# NewsBot 2.0 - API key template
+#
+# DO NOT put real keys in this file or anywhere in the repository.
+# Copy the lines below into a file named .env (already in .gitignore)
+# or set them as environment variables / Colab secrets.
+#
+# config/settings.py reads these with os.getenv().
+
+NEWS_API_KEY=your-newsapi-key-here
+HF_TOKEN=your-hugging-face-token-here
