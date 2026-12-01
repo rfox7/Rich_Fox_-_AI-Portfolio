@@ -16,6 +16,10 @@ spacy>=3.7
 gensim>=4.3
 pyLDAvis>=3.4
 
+# Datasets (CC-News is read straight from Hugging Face parquet files)
+huggingface_hub>=0.23
+pyarrow>=14
+
 # Language models, embeddings, translation
 transformers>=4.40
 torch>=2.1
