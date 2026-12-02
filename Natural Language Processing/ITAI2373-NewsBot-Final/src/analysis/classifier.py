@@ -8,6 +8,7 @@ Midterm result: linear SVM 95.1% test accuracy on BBC News.
 
 import joblib
 import numpy as np
+from sklearn.ensemble import VotingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from sklearn.model_selection import cross_val_score, train_test_split
@@ -38,6 +39,15 @@ class AdvancedNewsClassifier:
             "Support Vector Machine": SVC(
                 kernel="linear", probability=True, random_state=settings.RANDOM_STATE),
         }
+        # Upgrade 1 (final project): soft-voting ensemble - averages the three models'
+        # probabilities, so a mistake by one model can be outvoted by the other two
+        self.models["Ensemble (soft voting)"] = VotingClassifier(
+            estimators=[("nb", MultinomialNB()),
+                        ("lr", LogisticRegression(random_state=settings.RANDOM_STATE,
+                                                  max_iter=1000, C=1.0)),
+                        ("svm", SVC(kernel="linear", probability=True,
+                                    random_state=settings.RANDOM_STATE))],
+            voting="soft")
         self.best_model_name = None
         self.best_model = None
         self.results = {}
@@ -52,7 +62,8 @@ class AdvancedNewsClassifier:
         return method(processed, full_texts, list(titles), sentiments)
 
     def train(self, titles, contents, labels, run_cv: bool = True) -> dict:
-        """Train all three models on an 80/20 split and keep the most accurate one.
+        """Train all four models (NB, LR, SVM and the soft-voting ensemble) on an 80/20
+        split and keep the one with the best cross-validation score.
 
         Note: features are fitted on all rows before splitting, the same as the
         midterm. TODO: fit on the training split only for a stricter evaluation.
@@ -77,7 +88,10 @@ class AdvancedNewsClassifier:
             self.results[name] = entry
             logger.info("%s: test accuracy %.4f", name, acc)
 
-        self.best_model_name = max(self.results, key=lambda n: self.results[n]["accuracy"])
+        # Cross-validation (5 splits) is more reliable than one 288-article test split,
+        # where a single article is worth 0.35%
+        score = "cv_mean" if run_cv else "accuracy"
+        self.best_model_name = max(self.results, key=lambda n: self.results[n][score])
         self.best_model = self.models[self.best_model_name]
         logger.info("Best model: %s", self.best_model_name)
         return self.results
@@ -98,6 +112,17 @@ class AdvancedNewsClassifier:
             "probabilities": class_probs,
             "needs_review": confidence < settings.LOW_CONFIDENCE_THRESHOLD,
         }
+
+    def predict_multi_label(self, title: str, content: str, cutoff: float = 0.3) -> list:
+        """Upgrade 2 (final project): every category whose probability is at least
+        ``cutoff``, highest first. Always returns at least one category.
+
+        Some articles belong in two categories, e.g. a business story about a tech company.
+        """
+        result = self.predict_with_confidence(title, content)
+        ranked = sorted(result["probabilities"].items(), key=lambda kv: kv[1], reverse=True)
+        labels = [cat for cat, prob in ranked if prob >= cutoff]
+        return labels or [result["category"]]
 
     def explain_prediction(self, title: str, content: str, top_n: int = 8) -> list:
         """Words that pushed the article toward its predicted category.
@@ -143,6 +168,5 @@ class AdvancedNewsClassifier:
     # ------------------------------------------------------------------
     # TODO ideas for "advanced" points
     # ------------------------------------------------------------------
-    # - Ensemble (VotingClassifier) of the three models
-    # - Multi-label: return every category above a probability threshold
+    # Done: soft-voting ensemble (Upgrade 1) and multi-label output (Upgrade 2)
     # - Fine-tuned DistilBERT (bonus: Advanced Research Extensions)

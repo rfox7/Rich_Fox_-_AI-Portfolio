@@ -16,8 +16,9 @@
 
 | Method | Returns | Description |
 |---|---|---|
-| `train(titles, contents, labels, run_cv=True)` | dict | Trains NB, LR and SVM; keeps the most accurate |
+| `train(titles, contents, labels, run_cv=True)` | dict | Trains NB, LR, SVM and a soft-voting ensemble of the three; keeps the best by cross-validation (by test accuracy if `run_cv=False`) |
 | `predict_with_confidence(title, content)` | dict | `category`, `confidence`, `alternatives`, `probabilities`, `needs_review` |
+| `predict_multi_label(title, content, cutoff=0.3)` | list | Every category with probability ≥ `cutoff`, highest first; always at least one |
 | `explain_prediction(title, content, top_n=8)` | list | Words that pushed the prediction, with weights |
 | `evaluation_report()` | dict | Classification report and confusion matrix |
 | `save(path)` / `load(path)` | – / self | Save or load the trained model |

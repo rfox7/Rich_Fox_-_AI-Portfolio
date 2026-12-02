@@ -41,3 +41,16 @@ def test_explain_prediction_returns_words(trained_classifier):
 def test_predict_before_training_raises():
     with pytest.raises(RuntimeError):
         AdvancedNewsClassifier().predict_with_confidence("t", "c")
+
+
+def test_ensemble_is_trained_with_the_other_models(trained_classifier):
+    assert "Ensemble (soft voting)" in trained_classifier.results
+    assert trained_classifier.best_model_name in trained_classifier.results
+
+
+def test_multi_label_cutoff(trained_classifier):
+    title, content = "Club shares rise", "The football club's shares rose after record profits."
+    # cutoff 0 -> every category; cutoff above 1 -> falls back to the single best category
+    assert len(trained_classifier.predict_multi_label(title, content, cutoff=0.0)) == 2
+    best = trained_classifier.predict_with_confidence(title, content)["category"]
+    assert trained_classifier.predict_multi_label(title, content, cutoff=1.01) == [best]

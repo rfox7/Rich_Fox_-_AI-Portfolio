@@ -16,7 +16,7 @@ NewsBot 2.0 builds on our [midterm NewsBot](../../ITAI2373-NewsBot-Midterm) (95.
 
 | Module | What it does | Status |
 |---|---|---|
-| **A. Content analysis** | Category with confidence and explanation, tone over time, people/companies/places and how they connect, topics | Classification ✅ (from midterm), sentiment ✅, NER ✅, topics TODO |
+| **A. Content analysis** | Category with confidence and explanation, tone over time, people/companies/places and how they connect, topics | Classification ✅ (ensemble + multi-label added), sentiment ✅, NER ✅, topics TODO |
 | **B. Language understanding** | Article summaries, search by meaning, added context and insights | TODO |
 | **C. Multilingual** | Detect language, translate, compare coverage across languages | TODO |
 | **D. Conversation** | Ask questions like "Show me positive tech news from this week" | TODO |
@@ -123,7 +123,8 @@ NewsBot uses two datasets, each for what it does best:
 
 | Area | Result |
 |---|---|
-| Classification | Linear SVM **95.1%** test accuracy (LR 93.8%, NB 93.1%) |
+| Classification | **Soft-voting ensemble** (new): 95.1% test accuracy, **97.1% cross-validation** (± 0.6). Midterm best, linear SVM: 95.1% test, 96.6% cross-validation (± 0.8). LR 93.8%, NB 93.1% test |
+| Multi-label | At a 0.3 cutoff, 7 of 288 test articles get two categories (e.g. a game-tax story → Business + Politics) |
 | Topic modeling | TODO |
 | Summarization | TODO (ROUGE) |
 | Multilingual | TODO |

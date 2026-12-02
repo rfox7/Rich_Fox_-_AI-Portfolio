@@ -24,4 +24,8 @@
 
 ## AI assistance
 
-Claude (Anthropic) helped set up the project structure, move midterm code into modules, and write starter tests. TODO: add any other AI help as it happens.
+Claude (Anthropic) helped set up the project structure, move midterm code into modules, and write starter tests. It also wrote:
+- the CC-News loader (`load_ccnews_dataset()` with month-balanced sampling) in `src/data_processing/data_validator.py`
+- the classifier upgrades in `src/analysis/classifier.py`: the soft-voting ensemble, picking the best model by cross-validation, and `predict_multi_label()`, plus their tests and the notebook 02 cells
+
+TODO: add any other AI help as it happens.
