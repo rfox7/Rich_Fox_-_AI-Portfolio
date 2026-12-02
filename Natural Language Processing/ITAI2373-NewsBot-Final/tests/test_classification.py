@@ -54,3 +54,13 @@ def test_multi_label_cutoff(trained_classifier):
     assert len(trained_classifier.predict_multi_label(title, content, cutoff=0.0)) == 2
     best = trained_classifier.predict_with_confidence(title, content)["category"]
     assert trained_classifier.predict_multi_label(title, content, cutoff=1.01) == [best]
+
+
+def test_predict_batch_matches_single_predictions(trained_classifier, sample_df):
+    rows = sample_df.head(4)
+    batch = trained_classifier.predict_batch(rows["title"], rows["content"])
+    assert len(batch) == 4
+    assert {"predicted_category", "confidence", "needs_review"} <= set(batch.columns)
+    for (_, r), (_, b) in zip(rows.iterrows(), batch.iterrows()):
+        single = trained_classifier.predict_with_confidence(r["title"], r["content"])
+        assert b["predicted_category"] == single["category"]

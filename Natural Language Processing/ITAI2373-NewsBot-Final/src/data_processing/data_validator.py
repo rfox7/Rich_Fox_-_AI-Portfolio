@@ -162,16 +162,24 @@ def _sample_ccnews_language(language, months, n_articles, seed, min_words):
         groups = coverage[(coverage["month"] == month) & (coverage["articles"] >= 10)]
         groups = list(groups[["file", "row_group"]].itertuples(index=False, name=None))
         rng.shuffle(groups)
-        got = []
+        got, pool = [], []
         for path, group in groups:
             with fs.open(path, "rb") as fh:
                 table = pq.ParquetFile(fh).read_row_group(group, columns=CCNEWS_COLUMNS)
             part = clean_ccnews(table.to_pandas(), language, min_words)
             part = part[part["date"].dt.to_period("M").astype(str) == month]
+            pool.append(part)
             got.append(part.sample(n=min(per_group, len(part)), random_state=seed))
             if sum(len(g) for g in got) >= per_month:
                 break
         month_df = pd.concat(got, ignore_index=True) if got else pd.DataFrame()
+        # Still short (the month sits in only a few row groups)? Top up from the
+        # rest of the articles already read for this month.
+        if 0 < len(month_df) < per_month:
+            spare = pd.concat(pool, ignore_index=True)
+            spare = spare[~spare["content"].isin(month_df["content"])]
+            extra = spare.sample(n=min(per_month - len(month_df), len(spare)), random_state=seed)
+            month_df = pd.concat([month_df, extra], ignore_index=True)
         if len(month_df) < per_month:
             logger.warning("  %s %s: only %d usable articles (wanted %d)",
                            language, month, len(month_df), per_month)

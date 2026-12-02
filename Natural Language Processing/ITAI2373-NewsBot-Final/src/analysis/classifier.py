@@ -113,6 +113,26 @@ class AdvancedNewsClassifier:
             "needs_review": confidence < settings.LOW_CONFIDENCE_THRESHOLD,
         }
 
+    def predict_batch(self, titles, contents):
+        """Classify many articles at once (much faster than one at a time).
+
+        Returns:
+            pandas DataFrame with predicted_category, confidence, needs_review and
+            one ``prob_<Category>`` column per category, in the same order as the input.
+        """
+        import pandas as pd
+
+        if self.best_model is None:
+            raise RuntimeError("Call train() or load() before predicting.")
+        X = self._prepare(list(titles), list(contents), fit=False)
+        probs = self.best_model.predict_proba(X)
+        classes = list(self.best_model.classes_)
+        out = pd.DataFrame(probs.round(4), columns=[f"prob_{c}" for c in classes])
+        out.insert(0, "predicted_category", [classes[i] for i in probs.argmax(axis=1)])
+        out.insert(1, "confidence", probs.max(axis=1).round(4))
+        out.insert(2, "needs_review", out["confidence"] < settings.LOW_CONFIDENCE_THRESHOLD)
+        return out
+
     def predict_multi_label(self, title: str, content: str, cutoff: float = 0.3) -> list:
         """Upgrade 2 (final project): every category whose probability is at least
         ``cutoff``, highest first. Always returns at least one category.
