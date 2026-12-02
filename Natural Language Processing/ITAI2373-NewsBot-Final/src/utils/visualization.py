@@ -30,9 +30,31 @@ def plot_category_distribution(df, column="category", ax=None):
     return ax
 
 
-def plot_sentiment_timeline(timeline_df):
-    """TODO: plotly line chart of average sentiment per period (one line per category)."""
-    raise NotImplementedError("TODO: sentiment timeline chart")
+def plot_sentiment_timeline(timeline_df, group_col=None, value_col="avg_compound",
+                            title="Average article tone over time", ax=None):
+    """Line chart of a SentimentEvolutionTracker.track_sentiment_over_time() result.
+
+    Args:
+        timeline_df: Output of track_sentiment_over_time().
+        group_col: The same group_col used there, to draw one line per group.
+        value_col: Column to plot, e.g. "avg_compound" or "pct_negative".
+    """
+    if ax is None:
+        _, ax = plt.subplots(figsize=(11, 4))
+    if group_col:
+        for name, part in timeline_df.groupby(group_col):
+            ax.plot(part["period"], part[value_col], marker="o", label=str(name))
+        ax.legend(bbox_to_anchor=(1.01, 1), loc="upper left")
+    else:
+        ax.plot(timeline_df["period"], timeline_df[value_col], marker="o")
+    if value_col == "avg_compound":
+        ax.axhline(0, color="gray", linewidth=0.8, linestyle="--")
+        ax.set_ylabel("Average tone (-1 negative ... +1 positive)")
+    else:
+        ax.set_ylabel(value_col)
+    ax.set_title(title)
+    ax.set_xlabel("Period")
+    return ax
 
 
 def plot_topic_trends(topic_trends_df):

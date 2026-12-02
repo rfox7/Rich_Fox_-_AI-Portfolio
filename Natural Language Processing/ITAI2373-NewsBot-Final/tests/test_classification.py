@@ -64,3 +64,33 @@ def test_predict_batch_matches_single_predictions(trained_classifier, sample_df)
     for (_, r), (_, b) in zip(rows.iterrows(), batch.iterrows()):
         single = trained_classifier.predict_with_confidence(r["title"], r["content"])
         assert b["predicted_category"] == single["category"]
+
+
+def test_article_sentiment_uses_sentence_average():
+    tracker = SentimentEvolutionTracker()
+    text = "The team won a wonderful victory. Fans were thrilled. The weather was cloudy."
+    result = tracker.analyze_article_sentiment(text)
+    assert result["n_sentences"] == 3
+    assert -1 < result["compound"] < 1 and result["sentiment_label"] == "positive"
+    assert tracker.analyze_article_sentiment("")["sentiment_label"] == "neutral"
+
+
+def test_track_sentiment_over_time_groups_by_month_and_category():
+    import pandas as pd
+    good, bad = "A wonderful, joyful win for everyone.", "A terrible, tragic loss for everyone."
+    df = pd.DataFrame({
+        "title": ["t"] * 8,
+        "content": [good] * 3 + [bad] * 3 + [good, bad],
+        "date": ["2016-01-05"] * 3 + ["2016-02-10"] * 3 + ["2016-01-20", "2016-02-20"],
+        "category": ["A"] * 8,
+    })
+    tracker = SentimentEvolutionTracker()
+    monthly = tracker.track_sentiment_over_time(df, freq="M", min_articles=1)
+    assert len(monthly) == 2
+    jan, feb = monthly["avg_compound"]
+    assert jan > 0 > feb                       # January positive, February negative
+    assert monthly["n_articles"].tolist() == [4, 4]
+    by_cat = tracker.track_sentiment_over_time(df, freq="M", group_col="category", min_articles=1)
+    assert "category" in by_cat.columns
+    # periods with too few articles are dropped
+    assert tracker.track_sentiment_over_time(df, freq="M", min_articles=5).empty

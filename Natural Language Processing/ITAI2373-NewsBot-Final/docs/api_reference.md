@@ -30,7 +30,9 @@
 |---|---|---|
 | `analyze_sentiment(text)` | dict | VADER `compound`, `pos`, `neu`, `neg`, `sentiment_label` |
 | `analyze_many(texts)` | DataFrame | One row per text |
-| `track_sentiment_over_time(df, ...)` | DataFrame | TODO |
+| `analyze_article_sentiment(text)` | dict | Tone of a whole article: average VADER score of its sentences (`compound`, `n_sentences`, `sentiment_label`) |
+| `score_articles(df)` | DataFrame | Copy of `df` with `compound` and `sentiment_label` added (title + content) |
+| `track_sentiment_over_time(df, date_col="date", freq="M", group_col=None, min_articles=5)` | DataFrame | Average tone per day/week/month (`D`/`W`/`M`), optionally per group: `period`, `n_articles`, `avg_compound`, `pct_positive`, `pct_negative`. English text only |
 
 ## `src.analysis.ner_extractor.EntityRelationshipMapper`
 
@@ -41,5 +43,11 @@
 | `extract_syntactic_features(text)` | dict | Subjects, objects, noun phrases |
 | `extract_relationships(text)` | list | TODO |
 | `build_knowledge_graph(texts)` | graph | TODO |
+
+## `src.utils.visualization`
+
+| Function | Returns | Description |
+|---|---|---|
+| `plot_sentiment_timeline(timeline_df, group_col=None, value_col="avg_compound")` | Axes | Line chart of a `track_sentiment_over_time()` result, one line per group |
 
 ## TODO: TopicModeler, IntelligentSummarizer, SemanticSearchEngine, ContentEnhancer, LanguageDetector, Translator, CrossLingualAnalyzer, IntentClassifier, QueryProcessor, ResponseGenerator
