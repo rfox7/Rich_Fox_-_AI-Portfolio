@@ -1,6 +1,6 @@
 # NewsBot 2.0 – API Reference
 
-> Fill in each class as it is finished. Copy signatures and docstrings from the code.
+> Every finished class and function, with what it returns. Full details are in each function's docstring.
 
 ## `src.newsbot_system.NewsBot2System`
 
@@ -11,6 +11,36 @@
 | `process_query(user_query)` | str | Answers a plain-English question |
 | `batch_analysis(df)` | list | TODO |
 | `generate_insights_report(df, report_type)` | dict | TODO |
+
+## `src.data_processing.data_validator`
+
+| Function / method | Returns | Description |
+|---|---|---|
+| `load_bbc_dataset(path=settings.BBC_DATASET_PATH)` | DataFrame | BBC News CSV in the standard columns: `article_id`, `title` (first 8 words), `content`, `category`, `date` (empty), `source`, `language` |
+| `load_ccnews_dataset(languages=None, n_per_language=2000, start_date=None, end_date=None, min_articles_per_month=500, min_words=80, seed=42, use_cache=True)` | DataFrame | Dated CC-News sample in the standard columns, the same number of articles per month for every language, limited to the months all languages share. Saved in `data/processed/` |
+| `load_all_datasets(**ccnews_kwargs)` | DataFrame | BBC + CC-News together |
+| `clean_ccnews(raw, language, min_words=80)` | DataFrame | Maps raw CC-News rows to the standard columns; drops rows with no title/date, short articles and duplicates |
+| `ccnews_month_coverage(language)` | DataFrame | Articles per month (and where to find them) in a language's full CC-News data |
+| `shared_months(languages, min_articles_per_month=500, start_date=None, end_date=None)` | list | Months every language covers with enough articles |
+| `DataValidator().remove_duplicates(df, column="content")` | (DataFrame, int) | Drops duplicate articles; returns how many were removed |
+| `DataValidator().report(df)` | dict | Rows, missing values, empty and duplicate articles, average words, whether there are dates |
+
+## `src.data_processing.text_preprocessor.TextPreprocessor`
+
+| Method | Returns | Description |
+|---|---|---|
+| `clean_text(text, keep_case=False)` | str | Removes HTML, links, emails, numbers and symbols; lowercases unless `keep_case=True` (use that before NER) |
+| `preprocess(text)` | str | Clean, split into words, drop stopwords and short words, lemmatize |
+| `preprocess_series(texts)` | list | `preprocess` for many texts |
+
+## `src.data_processing.feature_extractor.FeatureExtractor`
+
+| Method | Returns | Description |
+|---|---|---|
+| `fit_transform(processed_texts, full_texts, titles, sentiments)` | array | TF-IDF + scaled sentiment + scaled length features (fits on this data) |
+| `transform(...)` | array | Same features for new articles |
+| `feature_names()` | list | TF-IDF words followed by the 7 extra feature names |
+| `top_terms_by_category(processed_texts, categories, n_terms=10)` | dict | Highest average TF-IDF words per category |
 
 ## `src.analysis.classifier.AdvancedNewsClassifier`
 
@@ -56,5 +86,16 @@
 |---|---|---|
 | `plot_knowledge_graph(graph, max_nodes=40, center=None, min_weight=2)` | Axes | Network chart: node size = articles, color = entity type, dark lines = relationships found; `center` zooms in on one entity |
 | `plot_sentiment_timeline(timeline_df, group_col=None, value_col="avg_compound")` | Axes | Line chart of a `track_sentiment_over_time()` result, one line per group; circles flagged periods in red if the table has an `anomaly` column |
+| `plot_confusion_matrix(cm, labels, title)` | Axes | Heatmap of a confusion matrix |
+| `plot_category_distribution(df, column="category")` | Axes | Bar chart of articles per category |
+
+## `src.utils.evaluation` and `src.utils.export`
+
+| Function | Returns | Description |
+|---|---|---|
+| `classification_metrics(y_true, y_pred)` | dict | Accuracy, macro F1 and the per-category report |
+| `topic_diversity(topic_words)` | float | Share of unique words across topics (1.0 = no overlap) |
+| `export_json(results, name="analysis")` | str | Saves results to `data/results/<name>_<timestamp>.json`; returns the path |
+| `topic_coherence`, `rouge_scores`, `intent_accuracy`, `export_markdown_report` | – | TODO |
 
 ## TODO: TopicModeler, IntelligentSummarizer, SemanticSearchEngine, ContentEnhancer, LanguageDetector, Translator, CrossLingualAnalyzer, IntentClassifier, QueryProcessor, ResponseGenerator

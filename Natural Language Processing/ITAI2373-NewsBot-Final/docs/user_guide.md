@@ -1,22 +1,61 @@
 # NewsBot 2.0 – User Guide
 
-> For people who aren't programmers. Keep the language plain.
+> For people who aren't programmers. Sections marked TODO are added as the remaining features are finished.
 
 ## What NewsBot can do for you
 
-TODO: 4-5 bullets in everyday language (sort news, spot trends, summarize, read other languages, answer questions).
+- **Sort news by subject.** It reads an article and says whether it's Business, Entertainment, Politics, Sport or Tech, how sure it is, and which words led it there.
+- **Flag articles that need a person to check them.** When it isn't sure (under 70% confident), it says so.
+- **Spot articles that cover two subjects,** like a business story about a tech company.
+- **Show the mood of the news over time,** week by week and month by month, and which subjects are the most positive or negative.
+- **Name the emotions** in the news: anger, disgust, fear, joy, sadness and surprise.
+- **Find unusual weeks,** when the news was much more negative or positive than normal, and show the headlines that caused it.
+- **Find the people, companies and places in the news** and how they're connected ("Microsoft acquired LinkedIn"; "Tim Cook is CEO of Apple").
+- *(TODO)* Find the main topics, write short summaries, search by meaning, read Spanish, German and Italian news, and answer questions in plain English.
 
 ## Getting started
 
-TODO: how to open the web app or Colab notebook, step by step with screenshots.
+1. Open the project's GitHub page and find the **Notebooks** table.
+2. Click the orange **Open in Colab** button next to a notebook. Each notebook covers one part of NewsBot:
+   - **01** – the news data we use
+   - **02** – subjects, mood, emotions, unusual weeks, people and connections
+   - **03–07** – *(TODO)* topics, summaries and search, other languages, asking questions, the full system
+3. For notebook 02, switch to a GPU first: **Runtime → Change runtime type → T4 GPU**. It's free and makes the emotion step much faster.
+4. Run the first cell. When it asks, choose the file **BBC News Train.csv** from your computer (download it from [Kaggle](https://www.kaggle.com/competitions/learn-ai-bbc/data) first).
+5. Click **Runtime → Run all.** The first run takes a few minutes while it downloads the news and the models.
 
-## Analyzing an article
+## Reading the results
 
-TODO: paste an article → what each part of the result means (category, confidence, tone, entities, summary).
+### Subject (category)
+- **Category** – the subject NewsBot picked.
+- **Confidence** – how sure it is, from 0% to 100%. Above about 70% is usually right.
+- **Needs review** – "True" means a person should check it. This happens a lot on news that isn't one of the 5 subjects, like crime, travel or local events.
+- **Words behind it** – the words that pushed the decision, e.g. "profit", "share", "analyst" for Business.
+- **Two subjects** – some articles get two, like "Business + Politics" for a story about a new tax on game makers.
+
+### Mood (sentiment)
+- A score from **−1 (very negative)** to **+1 (very positive)**. Around 0 is neutral.
+- Each article's score is the average of its sentences, so one strong word doesn't decide everything.
+- The charts show the average mood per week or month, overall and per subject.
+
+### Emotions
+- Each article gets a share for anger, disgust, fear, joy, sadness, surprise and neutral (they add up to 100%).
+- Most news is mainly **neutral** (factual), so look at the **strongest emotion apart from neutral** to see the article's real feeling.
+
+### Unusual weeks
+- Weeks circled in **red** had a mood far from normal.
+- Under the chart, NewsBot lists the headlines that pushed each week up or down, so you can see what happened (for example, the September 2016 bombings in New York and New Jersey).
+- A flag is a **lead to check**, not proof: a few weeks get flagged just by chance.
+
+### People, companies and places
+- **Most-mentioned** lists show who appears most in the news.
+- **Relationships** show who did what to whom, with the sentence they came from.
+- The **network chart** shows connections: bigger circles appear in more articles, colors show the type (person, organization, place), and dark lines are relationships NewsBot found.
+- **Connections** show the shortest chain between two names, e.g. Tim Cook → Donald Trump ("met with").
 
 ## Asking questions
 
-TODO: example questions and the kind of answers to expect.
+TODO (notebook 06):
 
 | Try asking | What you get |
 |---|---|
@@ -24,19 +63,32 @@ TODO: example questions and the kind of answers to expect.
 | "Summarize politics articles" | TODO |
 | "Compare coverage of Apple and Google" | TODO |
 
-## Tutorials
-
-The notebooks in `notebooks/` walk through each feature step by step (01 → 07).
-
 ## FAQ
 
 **Why does NewsBot say it has "low confidence"?**
-The article doesn't look much like anything it was trained on, so a person should check it.
+The article doesn't look like anything it learned from. It learned from 5 subjects of BBC news, so stories about crime, travel or local events often get flagged. That's the flag doing its job.
+
+**Why is the mood and emotion analysis only in English?**
+The tools that read mood and emotion only understand English. Spanish, German and Italian articles will be translated first (TODO, notebook 05).
+
+**Why is most news "neutral"?**
+News is mostly factual reporting. That's normal and expected.
+
+**Does a link in the network chart mean two people know each other?**
+No. It only means they appeared in the same article. Check the relationship and its sentence for what was actually said.
 
 **Which languages are supported?**
-TODO
+English, Spanish, German and Italian news is loaded. French was planned but isn't available in the data source we use.
 
-TODO: more questions and troubleshooting.
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| A pop-up says **"Failed to fetch"** | A connection problem between your browser and Colab, not NewsBot. Usually harmless; if it keeps happening, turn off ad blockers for Colab or try an incognito window. |
+| **"No module named …"** when running on your own computer | Install the packages first: run `%pip install -r ../requirements.txt` in a notebook cell, then restart the notebook. |
+| Error about a missing feature that should exist (e.g. `has no attribute 'score_articles'`) | Colab is using an old copy of the code. Use **Runtime → Disconnect and delete runtime** and run again from the top. |
+| **"Can't find BBC News Train.csv"** | Run the first cell again and choose the file when it asks. |
+| A warning about **unauthenticated requests to the HF Hub** | Harmless. It only means downloads aren't logged in to Hugging Face. |
 
 ## Video demonstrations
 
