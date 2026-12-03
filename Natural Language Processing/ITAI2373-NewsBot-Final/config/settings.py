@@ -56,6 +56,10 @@ EMOTION_MAX_SENTENCES = 5  # title + first sentences scored per article (model r
 # ---------------------------------------------------------------------------
 SPACY_MODEL = "en_core_web_sm"
 KEY_ENTITY_LABELS = ["PERSON", "ORG", "GPE"]
+# Entity types used for relationships and the knowledge graph (no dates, numbers, money...)
+GRAPH_ENTITY_LABELS = ["PERSON", "ORG", "GPE", "LOC", "FAC", "EVENT", "PRODUCT"]
+GRAPH_MAX_ENTITIES_PER_ARTICLE = 10  # link only an article's most-mentioned entities
+GRAPH_MIN_MENTIONS = 2               # drop entities seen in fewer articles than this
 
 # ---------------------------------------------------------------------------
 # Topic modeling

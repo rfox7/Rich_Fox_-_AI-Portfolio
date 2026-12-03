@@ -45,13 +45,16 @@
 | `extract_entities(text)` | list | Entities with label and character positions |
 | `extract_entities_batch(texts)` | list | Faster version for many articles |
 | `extract_syntactic_features(text)` | dict | Subjects, objects, noun phrases |
-| `extract_relationships(text)` | list | TODO |
-| `build_knowledge_graph(texts)` | graph | TODO |
+| `extract_relationships(text, labels=None)` | list | (entity, relation, entity) triples from the dependency parse: subject–verb–object ("Microsoft acquired LinkedIn" → acquire), passive "by", prepositions ("meet with"), "agreed to buy", job titles ("Apple CEO Tim Cook" → ceo of). Each dict: `source`, `source_label`, `relation`, `target`, `target_label`, `sentence` |
+| `build_knowledge_graph(texts, article_ids=None, labels=None, max_entities_per_article=10, min_mentions=2)` | networkx.Graph | Nodes = entities (`label`, `articles`); edges = same article (`weight` = number of articles, `article_ids`) plus any `relations` found. Merges a lone surname into the only matching full name ("Trump" → "Donald Trump"). Also sets `.relationships` (DataFrame of all triples with `article_id`) |
+| `find_entity_connections(graph, entity1, entity2)` | dict or None | Shortest chain of links: `source`, `target`, `hops`, `path`, `steps` (`from`, `to`, `articles_together`, `relations`). Names matched ignoring case or partly; `ValueError` with suggestions if a name isn't found; `None` if not connected |
+| `top_entities(graph, n=15, label=None)` | DataFrame | Most-mentioned entities with type, number of articles and number of connections |
 
 ## `src.utils.visualization`
 
 | Function | Returns | Description |
 |---|---|---|
+| `plot_knowledge_graph(graph, max_nodes=40, center=None, min_weight=2)` | Axes | Network chart: node size = articles, color = entity type, dark lines = relationships found; `center` zooms in on one entity |
 | `plot_sentiment_timeline(timeline_df, group_col=None, value_col="avg_compound")` | Axes | Line chart of a `track_sentiment_over_time()` result, one line per group; circles flagged periods in red if the table has an `anomaly` column |
 
 ## TODO: TopicModeler, IntelligentSummarizer, SemanticSearchEngine, ContentEnhancer, LanguageDetector, Translator, CrossLingualAnalyzer, IntentClassifier, QueryProcessor, ResponseGenerator

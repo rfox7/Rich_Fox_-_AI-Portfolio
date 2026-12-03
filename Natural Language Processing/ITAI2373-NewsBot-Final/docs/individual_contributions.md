@@ -31,5 +31,6 @@ Claude (Anthropic) helped set up the project structure, move midterm code into m
 - sentiment over time: `analyze_article_sentiment()`, `score_articles()`, `track_sentiment_over_time()` in `src/analysis/sentiment_analyzer.py`, `plot_sentiment_timeline()` in `src/utils/visualization.py`, their tests, and the notebook 02 sentiment section
 - emotion analysis: `analyze_emotions()` and `score_emotions()` in `src/analysis/sentiment_analyzer.py`, their tests, and the notebook 02 emotions section
 - sentiment anomalies: `detect_sentiment_anomalies()` and `anomaly_headlines()`, red circles in `plot_sentiment_timeline()`, their tests, and the notebook 02 unusual-weeks section
+- entity relationships and knowledge graph: `extract_relationships()`, `build_knowledge_graph()`, `find_entity_connections()`, `top_entities()` in `src/analysis/ner_extractor.py`, `plot_knowledge_graph()` in `src/utils/visualization.py`, `tests/test_ner.py`, and the notebook 02 entities section
 
 TODO: add any other AI help as it happens.

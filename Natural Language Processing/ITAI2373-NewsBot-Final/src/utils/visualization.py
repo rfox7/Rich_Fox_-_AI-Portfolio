@@ -69,6 +69,56 @@ def plot_topic_trends(topic_trends_df):
     raise NotImplementedError("TODO: topic trend chart")
 
 
-def plot_knowledge_graph(graph, max_nodes=50):
-    """TODO: networkx + plotly (or pyvis) interactive entity network."""
-    raise NotImplementedError("TODO: knowledge graph chart")
+ENTITY_COLORS = {"PERSON": "#1f77b4", "ORG": "#ff7f0e", "GPE": "#2ca02c", "LOC": "#17becf",
+                 "FAC": "#8c564b", "EVENT": "#d62728", "PRODUCT": "#9467bd"}
+
+
+def plot_knowledge_graph(graph, max_nodes=40, center=None, min_weight=2, ax=None, title=None):
+    """Draw the most-mentioned part of a knowledge graph.
+
+    Node size = number of articles, color = entity type, line thickness = number
+    of articles the two share. Relationship edges (with a found relation) are drawn dark.
+
+    Args:
+        graph: Output of EntityRelationshipMapper.build_knowledge_graph().
+        max_nodes: How many entities to show (the most-mentioned ones).
+        center: Optional entity name: show it and its closest neighbours instead.
+        min_weight: Hide co-occurrence lines shared by fewer articles than this
+            (relationship lines are always shown).
+    """
+    import networkx as nx
+    from matplotlib.lines import Line2D
+
+    if center:
+        nbrs = sorted(graph.neighbors(center), key=lambda n: graph[center][n]["weight"],
+                      reverse=True)[: max_nodes - 1]
+        nodes = [center] + nbrs
+    else:
+        nodes = sorted(graph.nodes, key=lambda n: graph.nodes[n].get("articles", 0),
+                       reverse=True)[:max_nodes]
+    sub = graph.subgraph(nodes).copy()
+    sub.remove_edges_from([(a, b) for a, b, d in sub.edges(data=True)
+                           if d["weight"] < min_weight and not d["relations"]])
+
+    if ax is None:
+        _, ax = plt.subplots(figsize=(13, 9))
+    pos = nx.spring_layout(sub, k=1.2 / max(len(sub), 1) ** 0.5, seed=42, weight="weight")
+    sizes = [80 + 40 * sub.nodes[n].get("articles", 1) for n in sub.nodes]
+    colors = [ENTITY_COLORS.get(sub.nodes[n].get("label"), "#7f7f7f") for n in sub.nodes]
+    plain = [(a, b) for a, b, d in sub.edges(data=True) if not d["relations"]]
+    related = [(a, b) for a, b, d in sub.edges(data=True) if d["relations"]]
+    nx.draw_networkx_edges(sub, pos, edgelist=plain, ax=ax, alpha=0.25, edge_color="gray",
+                           width=[0.5 + sub[a][b]["weight"] * 0.6 for a, b in plain])
+    nx.draw_networkx_edges(sub, pos, edgelist=related, ax=ax, alpha=0.8, edge_color="black",
+                           width=1.5)
+    nx.draw_networkx_nodes(sub, pos, ax=ax, node_size=sizes, node_color=colors, alpha=0.85)
+    nx.draw_networkx_labels(sub, pos, ax=ax, font_size=8)
+    used = sorted({sub.nodes[n].get("label") for n in sub.nodes})
+    handles = [Line2D([0], [0], marker="o", color="w", markerfacecolor=ENTITY_COLORS.get(l, "#7f7f7f"),
+                      markersize=9, label=l) for l in used]
+    handles.append(Line2D([0], [0], color="black", lw=1.5, label="relationship found"))
+    ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(1.0, 1.0))
+    ax.set_title(title or (f"Knowledge graph around {center}" if center
+                           else f"Knowledge graph: {len(sub)} most-mentioned entities"))
+    ax.axis("off")
+    return ax
