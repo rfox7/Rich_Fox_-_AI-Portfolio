@@ -84,6 +84,36 @@ class EntityRelationshipMapper:
                 name = name[: -len(suffix)]
         return name.strip(" ,.-")
 
+    JUNK_MARKS = ("/", "@", "©", "|", "http", "www.")
+
+    @classmethod
+    def canonical_name(cls, text: str) -> str:
+        """``clean_name`` plus: map spelling variants to one name ("U.S." and "America"
+        -> "United States", see settings.ENTITY_ALIASES) and return "" for page
+        clutter such as photo credits ("Brendan McDermid / Reuters") or links."""
+        name = cls.clean_name(text)
+        if any(mark in name for mark in cls.JUNK_MARKS):
+            return ""
+        return settings.ENTITY_ALIASES.get(name, name)
+
+    @staticmethod
+    def _site_key(source) -> str:
+        """'automotiveworld.com' -> 'automotiveworld' (used to spot a site's own name)."""
+        if not source or not isinstance(source, str):
+            return ""
+        parts = source.lower().split(":")[0].split(".")
+        main = parts[-2] if len(parts) >= 2 else parts[0]
+        return "".join(ch for ch in main if ch.isalnum())
+
+    @staticmethod
+    def _is_own_site(name: str, site_key: str) -> bool:
+        """True if an entity is just the article's own website ("Automotive World" on
+        automotiveworld.com), which sites repeat on every page."""
+        if not site_key:
+            return False
+        key = "".join(ch for ch in name.lower() if ch.isalnum())
+        return key == site_key or (len(key) >= 5 and key in site_key)
+
     @staticmethod
     def _entity_index(doc, labels):
         """Map each token position to the entity span it belongs to."""
@@ -190,7 +220,7 @@ class EntityRelationshipMapper:
         results, seen = [], set()
         for sent in doc.sents:
             for src, rel, tgt in self._relations_in_sentence(sent, index):
-                row = (self.clean_name(src.text), rel, self.clean_name(tgt.text))
+                row = (self.canonical_name(src.text), rel, self.canonical_name(tgt.text))
                 if row in seen or not row[0] or not row[2] or row[0] == row[2]:
                     continue
                 seen.add(row)
@@ -200,7 +230,7 @@ class EntityRelationshipMapper:
                                 "sentence": sent.text.strip()})
         return results
 
-    def build_knowledge_graph(self, texts, article_ids=None, labels=None,
+    def build_knowledge_graph(self, texts, article_ids=None, sources=None, labels=None,
                               max_entities_per_article: int = settings.GRAPH_MAX_ENTITIES_PER_ARTICLE,
                               min_mentions: int = settings.GRAPH_MIN_MENTIONS,
                               batch_size: int = 50):
@@ -219,6 +249,9 @@ class EntityRelationshipMapper:
         Args:
             texts: Article texts (normal capitalization).
             article_ids: Optional ids, stored on edges as ``article_ids``.
+            sources: Optional website of each article (e.g. CC-News ``source``). An
+                entity that is just the article's own site name ("Automotive World"
+                on automotiveworld.com) is ignored for that article.
 
         Returns:
             networkx.Graph. Also sets ``self.relationships``: a DataFrame of every
@@ -233,17 +266,20 @@ class EntityRelationshipMapper:
         labels = set(labels or settings.GRAPH_ENTITY_LABELS)
         texts = [str(t) for t in texts]
         article_ids = list(article_ids) if article_ids is not None else list(range(len(texts)))
+        sources = list(sources) if sources is not None else [None] * len(texts)
 
         graph = nx.Graph()
         all_relations = []
         mentioned_in, label_votes = {}, {}   # entity -> set of article ids / type votes
 
-        for art_id, doc in zip(article_ids, self.nlp.pipe(texts, batch_size=batch_size)):
+        docs = self.nlp.pipe(texts, batch_size=batch_size)
+        for art_id, source, doc in zip(article_ids, sources, docs):
+            site = self._site_key(source)
             counts = Counter()
             for ent in doc.ents:
                 if ent.label_ in labels:
-                    name = self.clean_name(ent.text)
-                    if len(name) > 1:
+                    name = self.canonical_name(ent.text)
+                    if len(name) > 1 and not self._is_own_site(name, site):
                         counts[name] += 1
                         label_votes.setdefault(name, Counter())[ent.label_] += 1
             for name in counts:
@@ -256,6 +292,8 @@ class EntityRelationshipMapper:
                 else:
                     graph.add_edge(a, b, weight=1, relations=[], article_ids=[art_id])
             for rel in self._relations_from_doc(doc, labels):
+                if self._is_own_site(rel["source"], site) or self._is_own_site(rel["target"], site):
+                    continue
                 rel["article_id"] = art_id
                 all_relations.append(rel)
                 a, b = rel["source"], rel["target"]
@@ -294,8 +332,11 @@ class EntityRelationshipMapper:
 
     @staticmethod
     def _short_name_merges(graph) -> dict:
-        """{"Trump": "Donald Trump", ...}: one-word names that match the last word of
-        exactly one longer PERSON name. Ambiguous ones ("Johnson") are left alone.
+        """{"Trump": "Donald Trump", ...}: one-word names that match the last word of a
+        longer PERSON name. If several people share the surname ("Trump": Donald,
+        Ivanka, Eric), merge into the most-mentioned one only if it is mentioned at
+        least settings.GRAPH_SURNAME_DOMINANCE times as often as the next; otherwise
+        (e.g. two equally common Johnsons) leave it alone.
 
         The one-word name may be labelled PERSON or ORG, because the small spaCy
         model often tags a surname on its own as an organization ("Trump" -> ORG).
@@ -310,6 +351,12 @@ class EntityRelationshipMapper:
             matches = [f for f in full_names if f.split()[-1].lower() == short.lower()]
             if len(matches) == 1:
                 merges[short] = matches[0]
+            elif len(matches) > 1:
+                ranked = sorted(matches, key=lambda f: len(graph.nodes[f]["_article_set"]),
+                                reverse=True)
+                top, second = (len(graph.nodes[f]["_article_set"]) for f in ranked[:2])
+                if top >= settings.GRAPH_SURNAME_DOMINANCE * max(second, 1):
+                    merges[short] = ranked[0]
         return merges
 
     @staticmethod

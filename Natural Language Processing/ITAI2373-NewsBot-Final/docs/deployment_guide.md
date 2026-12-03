@@ -66,7 +66,7 @@ Never put a real key in a notebook or any file in the repo.
 pytest
 ```
 
-Expected: **30 passed, 2 skipped**. In Colab: `!python -m pytest -q` after the setup cell.
+Expected: **33 passed, 2 skipped**. In Colab: `!python -m pytest -q` after the setup cell.
 
 ## 7. Web app (bonus)
 

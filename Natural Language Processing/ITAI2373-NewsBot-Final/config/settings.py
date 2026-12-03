@@ -60,6 +60,18 @@ KEY_ENTITY_LABELS = ["PERSON", "ORG", "GPE"]
 GRAPH_ENTITY_LABELS = ["PERSON", "ORG", "GPE", "LOC", "FAC", "EVENT", "PRODUCT"]
 GRAPH_MAX_ENTITIES_PER_ARTICLE = 10  # link only an article's most-mentioned entities
 GRAPH_MIN_MENTIONS = 2               # drop entities seen in fewer articles than this
+# Different spellings of the same entity -> one name (after "the" and dots are removed)
+ENTITY_ALIASES = {
+    "US": "United States", "U.S": "United States", "U.S.A": "United States",
+    "USA": "United States", "America": "United States", "United States of America": "United States",
+    "UK": "United Kingdom", "U.K": "United Kingdom", "Britain": "United Kingdom",
+    "Great Britain": "United Kingdom",
+    "EU": "European Union", "E.U": "European Union",
+    "UN": "United Nations", "U.N": "United Nations",
+}
+# A one-word name that matches several people ("Trump": Donald, Ivanka, Eric...) is merged
+# into the most-mentioned one if it is mentioned at least this many times as often as the next
+GRAPH_SURNAME_DOMINANCE = 3
 
 # ---------------------------------------------------------------------------
 # Topic modeling

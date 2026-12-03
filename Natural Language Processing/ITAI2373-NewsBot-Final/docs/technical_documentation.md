@@ -104,7 +104,8 @@ French was planned but dropped, because Hugging Face has no parquet copy of Fren
 | **Unusual weeks = z-score ≥ 2**, plus the headlines behind each flag | Simple and explainable. With 62 weeks, ~3 flags are expected by chance, so each flag is checked against its headlines before calling it an event. |
 | **Rule-based relationships from the dependency parse** | Subject–verb–object rules are fast, need no training data, and each result can be traced back to its sentence. |
 | **Knowledge graph links only each article's 10 most-mentioned entities** and drops entities seen in fewer than 2 articles | Linking every pair in every article creates hundreds of thousands of weak links and an unreadable graph. |
-| **Merge a lone surname into the only matching full name** | Articles say "Donald Trump" once, then "Trump". Ambiguous surnames and place names are never merged. |
+| **Merge a lone surname into the matching full name** | Articles say "Donald Trump" once, then "Trump". When several people share a surname (Donald, Ivanka and Eric Trump), it goes to the one mentioned at least 3× more than the next; close calls and place names are never merged. |
+| **Clean up entity names before building the graph** | The first real run showed the same place under four names ("US", "U.S", "United States", "America"), photo credits ("Brendan McDermid / Reuters") and a website's own name on every page ("Automotive World", 104 articles). Spelling variants are mapped to one name, credits and links are dropped, and a site's own name is ignored on its own pages. |
 | **English only for sentiment, emotions and relationships** | VADER, the emotion model and `en_core_web_sm` are English models. Other languages need translating first (notebook 05). |
 
 TODO: decisions for topics, summaries, search, multilingual and conversation.
@@ -194,7 +195,7 @@ TODO: results for topics, summaries (ROUGE), multilingual and conversation (inte
 ## 9. Testing
 
 - `pytest` from the project folder (in Colab: `!python -m pytest -q`).
-- **30 tests pass, 2 skipped** (the skipped tests switch on when topic modeling is built).
+- **33 tests pass, 2 skipped** (the skipped tests switch on when topic modeling is built).
 - Tests cover data loading and cleaning, the CC-News loader, the classifier (ensemble, multi-label, batch), sentiment over time, unusual weeks, emotions (with a stand-in model so no download is needed), relationships, the knowledge graph and connections, and the full `NewsBot2System`.
 
 ---
@@ -210,6 +211,7 @@ TODO: results for topics, summaries (ROUGE), multilingual and conversation (inte
 - Sentiment, emotions and relationships work in English only.
 - VADER leans positive on everyday news words; the emotion model was trained on short texts, not news, and its "surprise" scores are weak.
 - spaCy's small model sometimes mislabels entity types and only finds relationships between named entities.
+- Repeated website text can look like news: "Kamala Harris Congress" appeared as a "person" in 89 articles, most likely page menu text.
 
 **Ethics**
 - Sentiment and emotion scores describe word choice, not the truth or fairness of a story; they shouldn't be used to judge sources or people on their own.

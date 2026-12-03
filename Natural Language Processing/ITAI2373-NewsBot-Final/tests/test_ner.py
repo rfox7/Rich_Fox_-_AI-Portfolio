@@ -68,3 +68,32 @@ def test_find_entity_connections(mapper):
     assert mapper.find_entity_connections(graph, "Tim Cook", "Arsenal") is None   # not linked
     with pytest.raises(ValueError, match="Tim Cook"):
         mapper.find_entity_connections(graph, "Tim Cok", "Apple")             # suggests a fix
+
+
+def test_spelling_variants_and_page_clutter():
+    name = EntityRelationshipMapper.canonical_name
+    assert name("the U.S.") == "United States" and name("America") == "United States"
+    assert name("U.K.") == "United Kingdom"
+    assert name("Brendan McDermid / Reuters") == ""          # photo credit dropped
+    assert name("Angela Merkel's") == "Angela Merkel"
+
+
+def test_own_website_name_is_ignored(mapper):
+    texts = ["Automotive World reports that Toyota and Honda met in Tokyo. Toyota expanded.",
+             "Automotive World says Toyota opened a plant in Ohio. Honda also grew."]
+    graph = mapper.build_knowledge_graph(texts, sources=["automotiveworld.com"] * 2,
+                                         min_mentions=1)
+    assert "Automotive World" not in graph and "Toyota" in graph
+
+
+def test_surname_goes_to_the_clearly_most_mentioned_person():
+    import networkx as nx
+    g = nx.Graph()
+    for name, label, n in [("Donald Trump", "PERSON", 40), ("Ivanka Trump", "PERSON", 5),
+                           ("Trump", "ORG", 30),
+                           ("Boris Johnson", "PERSON", 10), ("Lyndon Johnson", "PERSON", 8),
+                           ("Johnson", "PERSON", 6)]:
+        g.add_node(name, label=label, _article_set=set(range(n)))
+    merges = EntityRelationshipMapper._short_name_merges(g)
+    assert merges.get("Trump") == "Donald Trump"      # 40 vs 5 articles: clearly Donald
+    assert "Johnson" not in merges                    # 10 vs 8: too close to tell
