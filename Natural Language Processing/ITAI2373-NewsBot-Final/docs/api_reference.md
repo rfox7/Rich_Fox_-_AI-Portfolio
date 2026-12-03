@@ -85,7 +85,7 @@
 
 | Function | Returns | Description |
 |---|---|---|
-| `plot_knowledge_graph(graph, max_nodes=40, center=None, min_weight=2)` | Axes | Network chart: node size = articles, color = entity type, dark lines = relationships found; `center` zooms in on one entity |
+| `plot_knowledge_graph(graph, max_nodes=40, center=None, min_weight=2)` | Axes | Network chart: node size = articles (relative to the largest), color = entity type, dark lines = relationships found; `center` zooms in on one entity. Draws the largest connected group and lists entities left without links underneath |
 | `plot_sentiment_timeline(timeline_df, group_col=None, value_col="avg_compound")` | Axes | Line chart of a `track_sentiment_over_time()` result, one line per group; circles flagged periods in red if the table has an `anomaly` column |
 | `plot_confusion_matrix(cm, labels, title)` | Axes | Heatmap of a confusion matrix |
 | `plot_category_distribution(df, column="category")` | Axes | Bar chart of articles per category |

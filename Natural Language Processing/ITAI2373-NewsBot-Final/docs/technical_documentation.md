@@ -68,7 +68,7 @@ It grows out of our midterm NewsBot, which classified BBC News articles with 95.
 | Search | `src/language_models/embeddings.py` | 10 | Search by meaning, similar articles | TODO |
 | Multilingual | `src/multilingual/` | 11 | Language detection, translation, comparison | TODO |
 | Conversation | `src/conversation/` | 12 | Questions in plain English | TODO |
-| Charts | `src/utils/visualization.py` | – | Confusion matrix, tone timeline, knowledge graph | ✅ (topic chart TODO) |
+| Charts | `src/utils/visualization.py` | – | Confusion matrix, tone timeline (unusual weeks circled), knowledge graph (sizes scaled to the largest entity; unlinked entities listed underneath) | ✅ (topic chart TODO) |
 
 ---
 
@@ -177,7 +177,12 @@ Many CC-News stories (lifestyle, crime, local news) don't fit BBC's 5 categories
 ### Entities and knowledge graph
 
 - Unit-tested on known sentence patterns (active/passive, prepositions, "agreed to buy", job titles, lists).
-- TODO: entity counts, top entities and example connections from the full CC-News run.
+- **Full run, 2,000 English CC-News articles:** 5,597 entities (2,405 people, 2,051 organizations, 784 places), 21,501 links, 3,210 relationships found in 1,130 articles (57%).
+- **Most mentioned:** United States 374 articles, Donald Trump 181, India 170, United Kingdom 113, Hillary Clinton 87, China 84, Barack Obama 78. Organizations are mostly political: BJP 40, Senate 37, House 36, White House 33, United Nations 27.
+- **Relationship types:** job titles are the most common and most reliable ("president of" 75, "minister of" 55, "director of" 38, "chairman of" 31, "ceo of" 21). Plain verbs like "be" (100) and "tell" (90) are frequent but say less.
+- **Relationships confirmed in several articles:** Donald Trump → president of → United States (5), Amit Shah → president of → BJP (4), James Comey → director of → FBI (4), Paul Ryan → speaker of → House (2), David Duke → leader of → Ku Klux Klan (2).
+- **Connections:** Donald Trump – Hillary Clinton are linked directly in 48 articles (relations include win, beat, lead); Donald Trump → India → BJP takes 2 steps.
+- **Effect of the name cleanup** (second run vs first): "United States" combines 4 spellings (374 articles vs 168 for the largest one before); "Trump" merged into Donald Trump (181 vs 137); the site name "Automotive World" (104 articles) no longer appears.
 
 ### Speed (approximate)
 
@@ -212,6 +217,7 @@ TODO: results for topics, summaries (ROUGE), multilingual and conversation (inte
 - VADER leans positive on everyday news words; the emotion model was trained on short texts, not news, and its "surprise" scores are weak.
 - spaCy's small model sometimes mislabels entity types and only finds relationships between named entities.
 - Repeated website text can look like news: "Kamala Harris Congress" appeared as a "person" in 89 articles, most likely page menu text.
+- spaCy labels some names wrongly (Twitter, Instagram and Tamil Nadu as people). First names on their own ("Hillary") and misspellings ("Jon Bel Edwards") stay separate. A few relationships come from datelines or captions, e.g. (David Mark, president of, Abuja).
 
 **Ethics**
 - Sentiment and emotion scores describe word choice, not the truth or fairness of a story; they shouldn't be used to judge sources or people on their own.

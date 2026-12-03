@@ -129,7 +129,7 @@ NewsBot uses two datasets, each for what it does best:
 | Sentiment over time | English CC-News leans slightly positive (average **+0.10**; 62.6% positive, 21.1% negative). **Politics is the only negative category** (−0.025); Tech and Sport are the most positive (+0.19). Lowest months: Feb 2016 and Dec 2016 – Jan 2017 |
 | Unusual weeks | 4 of 62 weeks flagged (\|z\| ≥ 2). **Two match real events:** the week of the New York / New Jersey bombings and the Uri attack in Kashmir (Sept 2016), and the Ankara car bombing (Feb 2016). One looks like chance; one (Mar 2017) is a data side effect (one website, one week) |
 | Emotions | Half of news text is **neutral (50.9%)**; joy is the most common emotion (11.2%). **Politics has the most anger, disgust, fear and sadness** and the least joy; Entertainment and Sport have the most joy; Tech is the most neutral (64.6%) |
-| Entities and knowledge graph | Built and tested (subject–verb–object relationships, job titles, surname merging, shortest connections). TODO: results from the full CC-News run |
+| Entities and knowledge graph | From 2,000 English CC-News articles: **5,597 entities**, 21,501 links and **3,210 relationships** in 1,130 articles. Most mentioned: United States (374 articles), Donald Trump (181), India (170), United Kingdom (113), Hillary Clinton (87). Job titles give the most reliable relationships ("president of" 75, "minister of" 55, "director of" 38), e.g. James Comey → director of → FBI. Donald Trump and Hillary Clinton are directly linked in 48 articles (win, beat, lead) |
 | Topic modeling | TODO |
 | Summarization | TODO (ROUGE) |
 | Multilingual | TODO |
@@ -162,7 +162,8 @@ Full details: [docs/individual_contributions.md](docs/individual_contributions.m
 - Sentiment (VADER) and emotions only work on English. Spanish, German and Italian need translating first.
 - VADER is a general-purpose word list, so everyday news words like "win" and "support" push scores positive.
 - The emotion model was trained on short texts, not news, and reads only the first 5 sentences of each article. Its "surprise" scores are weak.
-- spaCy's small English model sometimes gets the entity type wrong (it labelled Twitter as a person and a lone surname as an organization), and relationships are only found between named entities.
+- spaCy's small English model sometimes gets the entity type wrong (it labelled Twitter, Instagram and Tamil Nadu as people, and a lone surname as an organization), and relationships are only found between named entities.
+- Repeated website text can look like news: "Kamala Harris Congress" appears as a person in 89 articles, most likely page menu text. First names on their own ("Hillary") and misspellings ("Jon Bel Edwards") stay as separate entities.
 
 TODO: limitations of the remaining modules, future improvements.
 

@@ -99,16 +99,30 @@ def plot_knowledge_graph(graph, max_nodes=40, center=None, min_weight=2, ax=None
     sub = graph.subgraph(nodes).copy()
     sub.remove_edges_from([(a, b) for a, b, d in sub.edges(data=True)
                            if d["weight"] < min_weight and not d["relations"]])
+    # Entities left with no links float to the corners and squash the rest of the
+    # chart, so draw only the largest connected group (always keeping ``center``)
+    dropped = []
+    if sub.number_of_nodes() and not nx.is_connected(sub):
+        main = max(nx.connected_components(sub), key=len)
+        if center and center not in main:
+            main = nx.node_connected_component(sub, center)
+        dropped = [n for n in sub.nodes if n not in main]
+        sub = sub.subgraph(main).copy()
 
     if ax is None:
         _, ax = plt.subplots(figsize=(13, 9))
-    pos = nx.spring_layout(sub, k=1.2 / max(len(sub), 1) ** 0.5, seed=42, weight="weight")
-    sizes = [80 + 40 * sub.nodes[n].get("articles", 1) for n in sub.nodes]
+    # use article counts only for drawing; spread nodes out more on bigger charts
+    pos = nx.spring_layout(sub, k=2.5 / max(len(sub), 1) ** 0.5, seed=42, weight=None,
+                           iterations=200)
+    # sizes relative to the most-mentioned entity, so big datasets don't overlap
+    most = max([sub.nodes[n].get("articles", 1) for n in sub.nodes] + [1])
+    sizes = [250 + 2200 * sub.nodes[n].get("articles", 1) / most for n in sub.nodes]
+    heaviest = max([d["weight"] for _, _, d in sub.edges(data=True)] + [1])
     colors = [ENTITY_COLORS.get(sub.nodes[n].get("label"), "#7f7f7f") for n in sub.nodes]
     plain = [(a, b) for a, b, d in sub.edges(data=True) if not d["relations"]]
     related = [(a, b) for a, b, d in sub.edges(data=True) if d["relations"]]
     nx.draw_networkx_edges(sub, pos, edgelist=plain, ax=ax, alpha=0.25, edge_color="gray",
-                           width=[0.5 + sub[a][b]["weight"] * 0.6 for a, b in plain])
+                           width=[0.4 + 5 * sub[a][b]["weight"] / heaviest for a, b in plain])
     nx.draw_networkx_edges(sub, pos, edgelist=related, ax=ax, alpha=0.8, edge_color="black",
                            width=1.5)
     nx.draw_networkx_nodes(sub, pos, ax=ax, node_size=sizes, node_color=colors, alpha=0.85)
@@ -120,5 +134,9 @@ def plot_knowledge_graph(graph, max_nodes=40, center=None, min_weight=2, ax=None
     ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(1.0, 1.0))
     ax.set_title(title or (f"Knowledge graph around {center}" if center
                            else f"Knowledge graph: {len(sub)} most-mentioned entities"))
+    if dropped:
+        ax.text(0.0, -0.02, f"Not shown (no links of {min_weight}+ shared articles): "
+                + ", ".join(dropped[:12]) + ("..." if len(dropped) > 12 else ""),
+                transform=ax.transAxes, fontsize=8, color="gray", va="top")
     ax.axis("off")
     return ax
