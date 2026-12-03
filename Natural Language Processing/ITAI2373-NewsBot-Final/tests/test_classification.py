@@ -94,3 +94,40 @@ def test_track_sentiment_over_time_groups_by_month_and_category():
     assert "category" in by_cat.columns
     # periods with too few articles are dropped
     assert tracker.track_sentiment_over_time(df, freq="M", min_articles=5).empty
+
+
+class _FakeEmotionModel:
+    """Stands in for the Hugging Face pipeline so tests don't download the model."""
+    LABELS = ["anger", "disgust", "fear", "joy", "neutral", "sadness", "surprise"]
+
+    def __call__(self, sentences, batch_size=32):
+        out = []
+        for s in sentences:
+            top = "joy" if "win" in s else "fear" if "attack" in s else "neutral"
+            out.append([{"label": lab, "score": 0.7 if lab == top else 0.05}
+                        for lab in self.LABELS])
+        return out
+
+
+def test_analyze_emotions_averages_sentences():
+    tracker = SentimentEvolutionTracker()
+    tracker._emotion_pipe = _FakeEmotionModel()
+    result = tracker.analyze_emotions("A big win today. Fans cheer the win. The match ended.")
+    assert set(_FakeEmotionModel.LABELS) <= set(result)
+    assert result["dominant_emotion"] == "joy"          # 2 of 3 sentences are joy
+    assert result["dominant_non_neutral"] == "joy"
+    assert tracker.analyze_emotions("")["dominant_emotion"] == "neutral"
+
+
+def test_score_emotions_adds_columns_per_article():
+    import pandas as pd
+    tracker = SentimentEvolutionTracker()
+    tracker._emotion_pipe = _FakeEmotionModel()
+    df = pd.DataFrame({"title": ["Team win", "Night attack"],
+                       "content": ["They win again. Fans win too.", "An attack happened. Police said little."]},
+                      index=[10, 20])
+    out = tracker.score_emotions(df)
+    assert list(out.index) == [10, 20]                   # original rows kept, in order
+    assert out.loc[10, "dominant_emotion"] == "joy"
+    assert out.loc[20, "dominant_non_neutral"] == "fear"
+    assert out[_FakeEmotionModel.LABELS].notna().all().all()

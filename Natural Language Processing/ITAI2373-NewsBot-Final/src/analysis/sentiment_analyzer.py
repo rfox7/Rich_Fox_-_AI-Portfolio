@@ -49,13 +49,87 @@ class SentimentEvolutionTracker:
     # ------------------------------------------------------------------
     # NEW for the final project
     # ------------------------------------------------------------------
-    def analyze_emotions(self, text) -> dict:
-        """TODO: Emotion categories (joy, anger, fear, sadness, surprise).
+    # ------------------------------------------------------------------
+    # Emotions (Hugging Face model, English only)
+    # ------------------------------------------------------------------
+    def _emotion_model(self):
+        """Load the emotion model once (first use downloads ~330 MB)."""
+        if getattr(self, "_emotion_pipe", None) is None:
+            import torch
+            from transformers import pipeline
 
-        Options: a Hugging Face emotion model such as
-        'j-hartmann/emotion-english-distilroberta-base', or the NRC emotion lexicon.
+            device = 0 if torch.cuda.is_available() else -1
+            logger.info("Loading emotion model %s on %s", settings.EMOTION_MODEL,
+                        "GPU" if device == 0 else "CPU")
+            self._emotion_pipe = pipeline("text-classification", model=settings.EMOTION_MODEL,
+                                          top_k=None, truncation=True, device=device)
+        return self._emotion_pipe
+
+    @staticmethod
+    def _article_sentences(text, max_sentences):
+        """The first ``max_sentences`` sentences (3+ words) of an article."""
+        from nltk.tokenize import sent_tokenize
+
+        if text is None or (isinstance(text, float) and text != text) or not str(text).strip():
+            return []
+        sentences = [s for s in sent_tokenize(str(text)) if len(s.split()) >= 3]
+        return (sentences or [str(text)])[:max_sentences]
+
+    def _score_sentences(self, sentences, batch_size=32):
+        """Run the model on a list of sentences -> list of {emotion: score} dicts."""
+        if not sentences:
+            return []
+        results = self._emotion_model()(sentences, batch_size=batch_size)
+        return [{r["label"]: r["score"] for r in res} for res in results]
+
+    def analyze_emotions(self, text, max_sentences: int = settings.EMOTION_MAX_SENTENCES) -> dict:
+        """Emotion mix of one article: anger, disgust, fear, joy, neutral, sadness, surprise.
+
+        The model was trained on short texts, so it scores the first ``max_sentences``
+        sentences one by one and averages them. English text only.
+
+        Returns:
+            dict with one score (0..1, they add up to 1) per emotion, plus
+            ``dominant_emotion`` (the highest) and ``dominant_non_neutral``
+            (the highest apart from neutral, since news is mostly neutral).
         """
-        raise NotImplementedError("TODO: emotion analysis")
+        scores = self._score_sentences(self._article_sentences(text, max_sentences))
+        if not scores:
+            return {"dominant_emotion": "neutral", "dominant_non_neutral": None}
+        avg = pd.DataFrame(scores).mean().round(4).to_dict()
+        return {**avg, **self._dominant(avg)}
+
+    @staticmethod
+    def _dominant(avg: dict) -> dict:
+        non_neutral = {k: v for k, v in avg.items() if k != "neutral"}
+        return {"dominant_emotion": max(avg, key=avg.get),
+                "dominant_non_neutral": max(non_neutral, key=non_neutral.get) if non_neutral else None}
+
+    def score_emotions(self, df: pd.DataFrame, title_col: str = "title", content_col: str = "content",
+                       max_sentences: int = settings.EMOTION_MAX_SENTENCES,
+                       batch_size: int = 32) -> pd.DataFrame:
+        """Copy of ``df`` with one column per emotion plus dominant_emotion and
+        dominant_non_neutral. Scores every article's sentences in one batched run
+        (fast on a GPU; on a CPU expect a few minutes for 2,000 articles).
+        """
+        if "language" in df.columns and (df["language"] != "en").any():
+            logger.warning("The emotion model is English-only; non-English rows (%s) will get "
+                           "unreliable scores. Translate them first.",
+                           ", ".join(sorted(set(df["language"]) - {"en"})))
+        texts = (df[title_col].fillna("").astype(str) + ". "
+                 + df[content_col].fillna("").astype(str))
+        owners, sentences = [], []
+        for idx, text in zip(df.index, texts):
+            for s in self._article_sentences(text, max_sentences):
+                owners.append(idx)
+                sentences.append(s)
+        logger.info("Scoring emotions for %d sentences from %d articles...", len(sentences), len(df))
+        per_sentence = pd.DataFrame(self._score_sentences(sentences, batch_size=batch_size))
+        per_sentence["_article"] = owners
+        emotions = per_sentence.groupby("_article").mean().round(4)
+        dominant = pd.DataFrame([self._dominant(row.to_dict()) for _, row in emotions.iterrows()],
+                                index=emotions.index)
+        return df.join(emotions).join(dominant)
 
     def analyze_article_sentiment(self, text) -> dict:
         """Tone of a whole article: the average VADER score of its sentences.

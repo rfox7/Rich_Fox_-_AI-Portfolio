@@ -47,6 +47,10 @@ LOW_CONFIDENCE_THRESHOLD = 0.70  # below this, the article is flagged for human 
 SENTIMENT_POSITIVE_THRESHOLD = 0.05
 SENTIMENT_NEGATIVE_THRESHOLD = -0.05
 
+# Emotion model (Hugging Face): anger, disgust, fear, joy, neutral, sadness, surprise
+EMOTION_MODEL = "j-hartmann/emotion-english-distilroberta-base"
+EMOTION_MAX_SENTENCES = 5  # title + first sentences scored per article (model reads short text)
+
 # ---------------------------------------------------------------------------
 # NER
 # ---------------------------------------------------------------------------
