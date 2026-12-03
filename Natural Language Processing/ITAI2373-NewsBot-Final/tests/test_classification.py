@@ -131,3 +131,31 @@ def test_score_emotions_adds_columns_per_article():
     assert out.loc[10, "dominant_emotion"] == "joy"
     assert out.loc[20, "dominant_non_neutral"] == "fear"
     assert out[_FakeEmotionModel.LABELS].notna().all().all()
+
+
+def test_detect_sentiment_anomalies_flags_the_outlier():
+    import pandas as pd
+    tracker = SentimentEvolutionTracker()
+    timeline = pd.DataFrame({
+        "period": pd.date_range("2016-01-04", periods=10, freq="W-MON"),
+        "avg_compound": [0.10, 0.11, 0.09, 0.10, 0.12, 0.10, -0.40, 0.11, 0.09, 0.10],
+        "n_articles": [30] * 10,
+    })
+    out = tracker.detect_sentiment_anomalies(timeline)
+    assert out["anomaly"].sum() == 1
+    flagged = out[out["anomaly"]].iloc[0]
+    assert flagged["avg_compound"] == -0.40 and flagged["direction"] == "more negative"
+    assert out.loc[0, "direction"] == ""
+
+
+def test_anomaly_headlines_returns_that_periods_articles():
+    import pandas as pd
+    tracker = SentimentEvolutionTracker()
+    df = pd.DataFrame({
+        "title": ["calm", "awful", "great", "other week"],
+        "compound": [0.0, -0.8, 0.7, -0.9],
+        "date": ["2016-01-05", "2016-01-06", "2016-01-07", "2016-01-20"],
+    })
+    week = pd.Timestamp("2016-01-04")                    # Monday of that week
+    heads = tracker.anomaly_headlines(df, week, freq="W", n=1)
+    assert list(heads["title"]) == ["awful", "great"]    # other week's article left out

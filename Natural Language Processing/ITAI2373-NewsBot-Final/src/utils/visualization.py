@@ -35,7 +35,9 @@ def plot_sentiment_timeline(timeline_df, group_col=None, value_col="avg_compound
     """Line chart of a SentimentEvolutionTracker.track_sentiment_over_time() result.
 
     Args:
-        timeline_df: Output of track_sentiment_over_time().
+        timeline_df: Output of track_sentiment_over_time(). If it also has an
+            ``anomaly`` column (from detect_sentiment_anomalies()), flagged
+            periods are circled in red.
         group_col: The same group_col used there, to draw one line per group.
         value_col: Column to plot, e.g. "avg_compound" or "pct_negative".
     """
@@ -47,6 +49,11 @@ def plot_sentiment_timeline(timeline_df, group_col=None, value_col="avg_compound
         ax.legend(bbox_to_anchor=(1.01, 1), loc="upper left")
     else:
         ax.plot(timeline_df["period"], timeline_df[value_col], marker="o")
+    if "anomaly" in timeline_df.columns and timeline_df["anomaly"].any():
+        flagged = timeline_df[timeline_df["anomaly"]]
+        ax.scatter(flagged["period"], flagged[value_col], s=180, facecolors="none",
+                   edgecolors="red", linewidths=2, zorder=5, label="unusual (|z| ≥ 2)")
+        ax.legend(bbox_to_anchor=(1.01, 1), loc="upper left")
     if value_col == "avg_compound":
         ax.axhline(0, color="gray", linewidth=0.8, linestyle="--")
         ax.set_ylabel("Average tone (-1 negative ... +1 positive)")

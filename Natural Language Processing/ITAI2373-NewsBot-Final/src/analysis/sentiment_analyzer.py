@@ -222,6 +222,58 @@ class SentimentEvolutionTracker:
         return timeline.round({"avg_compound": 4, "pct_positive": 1, "pct_negative": 1}) \
                        .sort_values(keys).reset_index(drop=True)
 
-    def detect_sentiment_anomalies(self, timeline: pd.DataFrame, z_threshold: float = 2.0):
-        """TODO: Flag periods where sentiment jumps far from normal (z-score > threshold)."""
-        raise NotImplementedError("TODO: sentiment anomaly detection")
+    def detect_sentiment_anomalies(self, timeline: pd.DataFrame, z_threshold: float = 2.0,
+                                   value_col: str = "avg_compound",
+                                   group_col: str = None) -> pd.DataFrame:
+        """Flag periods whose average tone is unusually far from normal.
+
+        The z-score says how many standard deviations a period is from the
+        average of all periods (worked out within each group if ``group_col``
+        is given). A z-score of 2 or more happens by chance only about 1 time
+        in 20, so with many weeks expect a few false alarms - always check the
+        headlines (:meth:`anomaly_headlines`) before calling something an event.
+
+        Args:
+            timeline: Output of :meth:`track_sentiment_over_time`.
+            z_threshold: How far from normal counts as unusual (default 2).
+            value_col: Column to check, usually "avg_compound".
+            group_col: The same group_col used for the timeline, if any.
+
+        Returns:
+            Copy of ``timeline`` with ``z_score``, ``anomaly`` (True/False) and
+            ``direction`` ("more negative" / "more positive" / "").
+        """
+        import numpy as np
+
+        out = timeline.copy()
+        values = out.groupby(group_col)[value_col] if group_col else out[value_col]
+        if group_col:
+            mean, std = values.transform("mean"), values.transform("std")
+        else:
+            mean, std = values.mean(), values.std()
+        out["z_score"] = ((out[value_col] - mean) / std).round(2)
+        out["anomaly"] = out["z_score"].abs() >= z_threshold
+        out["direction"] = np.where(~out["anomaly"], "",
+                                    np.where(out["z_score"] > 0, "more positive", "more negative"))
+        return out
+
+    def anomaly_headlines(self, df: pd.DataFrame, period_start, freq: str = "W",
+                          date_col: str = "date", n: int = 5) -> pd.DataFrame:
+        """The most negative (or positive) articles in one period, to see what happened.
+
+        Args:
+            df: Scored articles (from :meth:`score_articles`, with a ``compound`` column).
+            period_start: The ``period`` value of a flagged row.
+            freq: The same freq used for the timeline ("D", "W" or "M").
+            n: How many articles to show from each end.
+
+        Returns:
+            The ``n`` most negative and ``n`` most positive articles of that period.
+        """
+        dates = pd.to_datetime(df[date_col], errors="coerce")
+        in_period = dates.dt.to_period(freq).dt.start_time == pd.Timestamp(period_start)
+        part = df[in_period]
+        cols = [c for c in ["compound", "date", "source", "predicted_category", "title"]
+                if c in part.columns]
+        return pd.concat([part.nsmallest(n, "compound"), part.nlargest(n, "compound")])[cols] \
+                 .drop_duplicates()

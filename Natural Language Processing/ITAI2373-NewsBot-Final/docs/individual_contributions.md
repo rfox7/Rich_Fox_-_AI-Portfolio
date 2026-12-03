@@ -30,5 +30,6 @@ Claude (Anthropic) helped set up the project structure, move midterm code into m
 - `predict_batch()` and the notebook 02 section that labels English CC-News articles
 - sentiment over time: `analyze_article_sentiment()`, `score_articles()`, `track_sentiment_over_time()` in `src/analysis/sentiment_analyzer.py`, `plot_sentiment_timeline()` in `src/utils/visualization.py`, their tests, and the notebook 02 sentiment section
 - emotion analysis: `analyze_emotions()` and `score_emotions()` in `src/analysis/sentiment_analyzer.py`, their tests, and the notebook 02 emotions section
+- sentiment anomalies: `detect_sentiment_anomalies()` and `anomaly_headlines()`, red circles in `plot_sentiment_timeline()`, their tests, and the notebook 02 unusual-weeks section
 
 TODO: add any other AI help as it happens.
