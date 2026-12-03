@@ -16,7 +16,7 @@ NewsBot 2.0 builds on our [midterm NewsBot](../../ITAI2373-NewsBot-Midterm) (95.
 
 | Module | What it does | Status |
 |---|---|---|
-| **A. Content analysis** | Category with confidence and explanation, tone over time, people/companies/places and how they connect, topics | Classification ✅ (ensemble + multi-label added), sentiment ✅, NER ✅, topics TODO |
+| **A. Content analysis** | Category with confidence and explanation, tone and emotions over time, unusual news weeks, people/companies/places and how they connect, topics | Classification ✅ (ensemble, multi-label, batch), sentiment over time ✅, emotions ✅, unusual weeks ✅, relationships + knowledge graph ✅, topics TODO |
 | **B. Language understanding** | Article summaries, search by meaning, added context and insights | TODO |
 | **C. Multilingual** | Detect language, translate, compare coverage across languages | TODO |
 | **D. Conversation** | Ask questions like "Show me positive tech news from this week" | TODO |
@@ -50,7 +50,7 @@ ITAI2373-NewsBot-Final/
 | Notebook | What it covers | Run it |
 |---|---|---|
 | [01_Data_Exploration.ipynb](notebooks/01_Data_Exploration.ipynb) | Data Exploration | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rfox7/Rich_Fox_-_AI-Portfolio/blob/main/Natural%20Language%20Processing/ITAI2373-NewsBot-Final/notebooks/01_Data_Exploration.ipynb) |
-| [02_Advanced_Classification.ipynb](notebooks/02_Advanced_Classification.ipynb) | Advanced Classification | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rfox7/Rich_Fox_-_AI-Portfolio/blob/main/Natural%20Language%20Processing/ITAI2373-NewsBot-Final/notebooks/02_Advanced_Classification.ipynb) |
+| [02_Advanced_Classification.ipynb](notebooks/02_Advanced_Classification.ipynb) | Classification (ensemble, multi-label, labelling CC-News), sentiment over time, unusual weeks, emotions, entity relationships and knowledge graph. Use a **GPU runtime** (emotion model) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rfox7/Rich_Fox_-_AI-Portfolio/blob/main/Natural%20Language%20Processing/ITAI2373-NewsBot-Final/notebooks/02_Advanced_Classification.ipynb) |
 | [03_Topic_Modeling.ipynb](notebooks/03_Topic_Modeling.ipynb) | Topic Modeling | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rfox7/Rich_Fox_-_AI-Portfolio/blob/main/Natural%20Language%20Processing/ITAI2373-NewsBot-Final/notebooks/03_Topic_Modeling.ipynb) |
 | [04_Language_Models.ipynb](notebooks/04_Language_Models.ipynb) | Language Models | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rfox7/Rich_Fox_-_AI-Portfolio/blob/main/Natural%20Language%20Processing/ITAI2373-NewsBot-Final/notebooks/04_Language_Models.ipynb) |
 | [05_Multilingual_Analysis.ipynb](notebooks/05_Multilingual_Analysis.ipynb) | Multilingual Analysis | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rfox7/Rich_Fox_-_AI-Portfolio/blob/main/Natural%20Language%20Processing/ITAI2373-NewsBot-Final/notebooks/05_Multilingual_Analysis.ipynb) |
@@ -125,6 +125,11 @@ NewsBot uses two datasets, each for what it does best:
 |---|---|
 | Classification | **Soft-voting ensemble** (new): 95.1% test accuracy, **97.1% cross-validation** (± 0.6). Midterm best, linear SVM: 95.1% test, 96.6% cross-validation (± 0.8). LR 93.8%, NB 93.1% test |
 | Multi-label | At a 0.3 cutoff, 7 of 288 test articles get two categories (e.g. a game-tax story → Business + Politics) |
+| Classifier on new news | On 2,000 English CC-News articles, average confidence drops from **83.8% (BBC) to 53.8%** and **77.7%** get flagged for review. Many CC-News stories (lifestyle, crime, local news) don't fit BBC's 5 categories, and the review flag catches them |
+| Sentiment over time | English CC-News leans slightly positive (average **+0.10**; 62.6% positive, 21.1% negative). **Politics is the only negative category** (−0.025); Tech and Sport are the most positive (+0.19). Lowest months: Feb 2016 and Dec 2016 – Jan 2017 |
+| Unusual weeks | 4 of 62 weeks flagged (\|z\| ≥ 2). **Two match real events:** the week of the New York / New Jersey bombings and the Uri attack in Kashmir (Sept 2016), and the Ankara car bombing (Feb 2016). One looks like chance; one (Mar 2017) is a data side effect (one website, one week) |
+| Emotions | Half of news text is **neutral (50.9%)**; joy is the most common emotion (11.2%). **Politics has the most anger, disgust, fear and sadness** and the least joy; Entertainment and Sport have the most joy; Tech is the most neutral (64.6%) |
+| Entities and knowledge graph | Built and tested (subject–verb–object relationships, job titles, surname merging, shortest connections). TODO: results from the full CC-News run |
 | Topic modeling | TODO |
 | Summarization | TODO (ROUGE) |
 | Multilingual | TODO |
@@ -149,9 +154,17 @@ Full details: [docs/individual_contributions.md](docs/individual_contributions.m
 
 **Data**
 - The CC-News sample covers only 16 months (2015–2017), so trends show month-to-month changes, not long-term shifts.
-- BBC is the only labelled dataset, so the classifier is trained on English BBC news only.
+- BBC is the only labelled dataset, so the classifier is trained on English BBC news only and knows just 5 categories; crime, lifestyle, travel and local news get forced into one of them.
+- CC-News publication dates are extracted automatically, and some are wrong: at least two articles in the flagged weeks are dated months away from the events they describe.
+- One website can dominate a week or month of the sample (e.g. all of March 2017's English articles come from one week, mostly one site).
 
-TODO: model and system limitations, future improvements.
+**Models**
+- Sentiment (VADER) and emotions only work on English. Spanish, German and Italian need translating first.
+- VADER is a general-purpose word list, so everyday news words like "win" and "support" push scores positive.
+- The emotion model was trained on short texts, not news, and reads only the first 5 sentences of each article. Its "surprise" scores are weak.
+- spaCy's small English model sometimes gets the entity type wrong (it labelled Twitter as a person and a lone surname as an organization), and relationships are only found between named entities.
+
+TODO: limitations of the remaining modules, future improvements.
 
 ---
 
@@ -159,4 +172,5 @@ TODO: model and system limitations, future improvements.
 
 - Midterm NewsBot (Sanchez & Fox, October 2026) and the ITAI 2373 starter materials
 - Datasets: BBC News Classification (Kaggle); Multilingual CC-News (intfloat/multilingual_cc_news on Hugging Face, built from Common Crawl news)
-- AI assistants (Claude) were used, as the course allows, to set up the project structure, move midterm code into modules, and help debug. All results come from running the code.
+- Models and libraries: scikit-learn, NLTK (VADER sentiment), spaCy `en_core_web_sm`, Hugging Face `j-hartmann/emotion-english-distilroberta-base`, networkx, pandas, matplotlib
+- AI assistants (Claude) were used, as the course allows, to set up the project structure, move midterm code into modules, write and test several of the new features, and help debug. The full list is in [docs/individual_contributions.md](docs/individual_contributions.md). All results come from running the code.
