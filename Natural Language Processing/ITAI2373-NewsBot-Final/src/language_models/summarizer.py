@@ -25,7 +25,7 @@ SUMMARY_LENGTHS = {  # (min, max) new tokens BART may write
     "balanced": (40, 120),
     "detailed": (80, 200),
 }
-HEADLINE_LENGTH = (4, 20)
+HEADLINE_LENGTH = (6, 40)  # room to finish a sentence; only the first sentence is kept
 
 # BART-large-CNN's own generation settings, passed explicitly so they apply on any version
 _BART_GENERATION = {"num_beams": 4, "length_penalty": 2.0, "no_repeat_ngram_size": 3,
@@ -90,6 +90,7 @@ class IntelligentSummarizer:
             self.tokenizer = AutoTokenizer.from_pretrained(self.model_name)
             self.model = AutoModelForSeq2SeqLM.from_pretrained(self.model_name).to(self.device)
             self.model.eval()
+            self._quiet_generation_config()
             if self.device == "cpu":
                 logger.warning("No GPU found - BART will be slow (about 10-30 s per article).")
             return True
@@ -98,6 +99,19 @@ class IntelligentSummarizer:
                            self.model_name, err)
             self.use_transformer = False
             return False
+
+    def _quiet_generation_config(self):
+        """BART-large-CNN ships with max_length=142 / min_length=56. We set lengths with
+        max_new_tokens / min_new_tokens instead, so reset the old ones to the library
+        defaults - otherwise Transformers prints a warning on every call. Also set
+        forced_bos_token_id=0, which the model needs and Transformers v5 asks for."""
+        from transformers import GenerationConfig
+
+        defaults = GenerationConfig()
+        gc = self.model.generation_config
+        gc.max_length = defaults.max_length
+        gc.min_length = defaults.min_length
+        gc.forced_bos_token_id = 0
 
     def _generate(self, texts, min_new: int, max_new: int, batch_size: int) -> list:
         """Run BART on a list of texts. Input is cut to SUMMARIZER_MAX_INPUT_TOKENS."""
@@ -203,8 +217,9 @@ class IntelligentSummarizer:
         """A one-line headline (useful because BBC articles have none).
 
         BART-large-CNN wasn't trained to write headlines, so this asks it for a very
-        short summary and keeps the first sentence. Fallback: the top extractive
-        sentence cut to 12 words.
+        short summary and keeps the first complete sentence (so it's never cut off
+        mid-sentence, but can be longer than a real headline). Fallback: the top
+        extractive sentence cut to 12 words.
         """
         if not str(text or "").strip():
             return ""

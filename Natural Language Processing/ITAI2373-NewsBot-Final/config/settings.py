@@ -90,6 +90,10 @@ EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 EMBEDDING_BATCH_SIZE = 64
 QUERY_EXPANSION_VOCAB_SIZE = 5000   # most common corpus words searched for related terms
 DUPLICATE_SIMILARITY = 0.98         # embedding similarity above this = same story
+QUERY_EXPANSION_METHOD = "embedding"  # "embedding", "wordnet" or "both" (WordNet added noise in testing)
+ORIGINAL_QUERY_WEIGHT = 2.0         # the user's own words count this many times more than added words
+WIKIPEDIA_MIN_SIMILARITY = 0.25     # a Wikipedia summary must be at least this close in meaning to the
+                                    # article, or it's probably about something else ("Fox" -> the animal)
 
 # Reference summaries for ROUGE scoring (two sets - see docs/technical_documentation.md)
 # 1. BBC News Summary (Kaggle, https://www.kaggle.com/datasets/pariza/bbc-news-summary):

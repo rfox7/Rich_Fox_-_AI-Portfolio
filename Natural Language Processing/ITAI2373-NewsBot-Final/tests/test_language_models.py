@@ -273,6 +273,25 @@ def test_expand_query_wordnet_only_uses_corpus_words(engine):
         engine.expand_query("economy", method="magic")
 
 
+def test_expansion_skips_variants_of_added_words(engine):
+    engine.expand_query("economy", n_terms=5, method="embedding")
+    added = engine.last_expansion["embedding"]
+    assert not ("rates" in added and "rate" in added)
+    for i, w in enumerate(added):
+        assert not engine._same_root(w, added[:i])
+
+
+def test_expanded_search_keeps_query_words_heavier(engine):
+    from config import settings as s
+    plain = engine.keyword_search("economy", top_k=3)
+    expanded = engine.keyword_search("economy", top_k=8, expand=True)
+    assert expanded[0]["index"] in {r["index"] for r in plain}     # exact matches still on top
+    assert len(expanded) > len(plain)                               # but more articles found
+    assert s.ORIGINAL_QUERY_WEIGHT > 1
+    sem = engine.semantic_search("economy", top_k=3, expand=True)
+    assert sem[0]["category"] == "Business"
+
+
 def test_keyword_search_vs_expansion(engine):
     plain = engine.keyword_search("economy", top_k=5)
     assert {r["index"] for r in plain} <= {2, 7}                    # only exact-word matches
@@ -312,6 +331,50 @@ def test_enhance_article(engine):
     assert any("Related coverage" in n for n in out["notes"])
 
 
+class PeopleMapper:
+    """Stand-in for spaCy on a story about the Howards and Liam Fox."""
+    ENTS = [("Sandra Howard", "PERSON"), ("Mrs Howard", "PERSON"), ("Sandra", "PERSON"),
+            ("Michael Howard", "PERSON"), ("Mr Howard", "PERSON"), ("Liam Fox", "PERSON"),
+            ("Fox", "PERSON"), ("Fox", "PERSON"), ("Lord of the Rings", "WORK_OF_ART"),
+            ("Lord Falconer", "PERSON")]
+
+    def extract_entities(self, text):
+        return [{"text": t, "label": l} for t, l in self.ENTS]
+
+    @staticmethod
+    def canonical_name(text):
+        return text
+
+
+def test_key_entities_titles_and_short_names():
+    enh = ContentEnhancer(entity_mapper=PeopleMapper())
+    found = {name: k for name, _, k in enh._key_entities("story", n=10)}
+    assert found["Liam Fox"] == 3                  # "Fox" x2 merged into the only full match
+    assert found["Sandra Howard"] == 2             # "Sandra" merged
+    assert found["Howard"] == 2                    # Mr/Mrs Howard: two full names match -> kept apart
+    assert "Falconer" in found and "Mrs Howard" not in found
+    assert "Fox" not in found and "Sandra" not in found
+
+
+def test_wikipedia_skips_one_word_people(monkeypatch):
+    enh = ContentEnhancer()
+    monkeypatch.setattr(ContentEnhancer, "wikipedia_summary",
+                        staticmethod(lambda name, **kw: "Foxes are small mammals."))
+    summary, note = enh._wikipedia_background("Fox", "PERSON", "Liam Fox said...")
+    assert summary is None and "one-word" in note
+    summary, note = enh._wikipedia_background("Liam Fox", "PERSON", "Liam Fox said...")
+    assert summary == "Foxes are small mammals." and note == "ok"   # no engine -> not checked
+
+
+def test_wikipedia_rejects_unrelated_page(monkeypatch, engine):
+    enh = ContentEnhancer(search_engine=engine)
+    monkeypatch.setattr(ContentEnhancer, "wikipedia_summary",
+                        staticmethod(lambda name, **kw: "football club league goal striker match"))
+    summary, note = enh._wikipedia_background("Bank Group", "ORG",
+                                              "inflation rose as the bank raised rates and prices")
+    assert summary is None and "unrelated" in note
+
+
 def test_enhance_article_without_helpers():
     out = ContentEnhancer().enhance_article("Some text.", category="Tech")
     assert out["category"] == "Tech" and out["notes"] == []
@@ -325,11 +388,12 @@ def test_generate_insights():
         "date": pd.date_range("2016-01-01", periods=12, freq="15D"),
         "source": ["a.com"] * 8 + ["b.com"] * 4,
     })
-    insights = ContentEnhancer().generate_insights(df)
+    insights = ContentEnhancer().generate_insights(df, min_month_articles=2)
     text = " ".join(insights)
     assert "12 articles across 2 categories" in text
     assert "Politics coverage was the most negative" in text
     assert "Sport coverage was the most positive" in text
     assert "Most negative article: \"t4\"" in text
     assert "busiest month" in text and "2 sources" in text
+    assert "Most negative month" in text
     assert ContentEnhancer().generate_insights(pd.DataFrame()) == ["No articles to analyze."]

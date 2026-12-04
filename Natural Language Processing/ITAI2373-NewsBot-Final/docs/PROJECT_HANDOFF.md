@@ -40,7 +40,7 @@ You are helping **Sergio Sanchez** (teammate of Richard "Rich" Fox) finish a col
 - **Running locally** (VS Code/Jupyter): install into the kernel with `%pip install -r ../requirements.txt`, then `import sys; !{sys.executable} -m spacy download en_core_web_sm`, then restart the kernel.
 - **"Unauthenticated requests to the HF Hub" warning:** harmless; the team chose not to set an HF token.
 - **Transformers v5 (what Colab installs) removed `pipeline("summarization")` and `pipeline("translation")`.** Load seq2seq models with `AutoTokenizer` + `AutoModelForSeq2SeqLM` and call `model.generate()` – see `src/language_models/summarizer.py`. **This matters for the MarianMT translator in Module C.**
-- **Tests:** `!python -m pytest -q` (Colab) or `pytest`. Currently **54 passed, 2 skipped** (the 2 skipped are topic-modeling tests to switch on when that module is done).
+- **Tests:** `!python -m pytest -q` (Colab) or `pytest`. Currently **59 passed, 2 skipped** (the 2 skipped are topic-modeling tests to switch on when that module is done).
 
 ---
 
@@ -138,12 +138,14 @@ ITAI2373-NewsBot-Final/
 - Charts: `plot_knowledge_graph` in `src/utils/visualization.py`.
 - Results: 5,597 entities, 21,501 links, 3,210 relationships; top: United States 374, Donald Trump 181, India 170. Remaining noise: "Kamala Harris Congress" (89, likely menu text), Twitter/Instagram/Tamil Nadu labelled PERSON.
 
-### Module B – Language models (notebook 04) – code done Dec 4, 2026; **notebook not yet run**
+### Module B – Language models (notebook 04) – done Dec 4, 2026 (first run done; second run pending after fixes)
 - `summarizer.py` (`IntelligentSummarizer`): `summarize_extractive` (sum of TF-IDF word weights per sentence, top n in original order), `summarize_article` / `summarize_many` (BART via `AutoModelForSeq2SeqLM.generate`, brief 20–60 / balanced 40–120 / detailed 80–200 new tokens, input cut to 1,024 tokens, 4 beams; falls back to extractive 1/3/5 sentences), `summarize_multiple_articles` (brief per article, then summary of summaries; `focus_topic`), `generate_headline`, `last_method`.
 - `utils/evaluation.py`: `rouge_scores` (ROUGE-1/2/L F1, stemmed), `rouge_table` (average per method). Notebook compares **Lead-3, extractive and BART** on 200 BBC (40/category) and 200 CNN/DM articles → `data/results/rouge_scores.csv`.
 - `embeddings.py` (`SemanticSearchEngine`): `encode_documents` (MiniLM, normalized, cached to `data/processed/embeddings_<name>.npz` with a fingerprint), `semantic_search` (skips near-copies > 0.98), `find_similar_articles`, `keyword_search` (TF-IDF baseline), `expand_query` (nearest corpus words in embedding space + WordNet synonyms the corpus uses; spelling variants skipped; `last_expansion`).
 - `generator.py` (`ContentEnhancer`): `enhance_article` (headline + brief summary, tone vs. its category, 3 related articles, key entities with corpus counts / main category / graph neighbours / optional Wikipedia REST summary, plain-English `notes`), `generate_insights` (category mix, tone, most negative/positive category, worst article, emotions, dates and tone change, languages, sources, top entities).
-- **Next step:** Rich runs notebook 04 on a T4 GPU, then the Analysis cell, README Key Results and technical doc section 8 get the real numbers.
+- **First-run results:** ROUGE-1/2/L on BBC: extractive 0.49/0.38/0.36, Lead-3 0.44/0.36/0.35, BART 0.34/0.25/0.26; on CNN/DM: BART 0.45/0.22/0.32, Lead-3 0.40/0.18/0.25, extractive 0.31/0.11/0.19. Semantic search clearly beats keyword search (see README).
+- **Fixes after the first run:** embedding-only expansion with 2× weight on the user's words and no near-duplicate words; entity title/short-name clean-up and a Wikipedia relevance check ("Fox" returned the animal); headlines = first complete sentence; BART warnings silenced; CC-News insights limited to Jun 2015 – Mar 2017.
+- **Next step:** rerun notebook 04, then fill sections 6–7 of its Analysis cell and the README/technical-doc rows for expansion and enhancement.
 
 ### Other finished pieces
 - `src/newsbot_system.py` `NewsBot2System.analyze_article` (classification, sentiment, entities; other sections fill in once modules exist).

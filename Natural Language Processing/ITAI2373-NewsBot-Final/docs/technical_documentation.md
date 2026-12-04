@@ -132,6 +132,10 @@ The Kaggle zip holds every file twice (two nested copies), so the loader keeps o
 | **Keep a plain keyword (TF-IDF) search** | It's the "before" in the comparison that shows what embeddings and query expansion add. |
 | **Query expansion from the corpus's own words** (embedding neighbors + WordNet synonyms the articles actually use) | WordNet alone suggests dictionary words the articles never use ("economy" → "thriftiness"). Nearest words in the embedding space give related news words (inflation, growth). Spelling variants (economic, economies) are skipped because they add nothing. |
 | **Entity background from our own articles, Wikipedia optional** | Article counts and main category always work offline. Wikipedia's summary API adds a description when there's internet, but describes the entity today, not in 2004–2005. |
+| **Expansion: embedding neighbors only by default; the user's words weigh 2×; skip variants of already-added words** | First run: WordNet added the wrong sense ("film" → "shoot", "economy" → "saving"), the embedding list included near-duplicates (movie/movies, voters/voter), and expansion lowered the share of results in the right category (film: 1.0 → 0.7 for keyword search). |
+| **Entity names in enhancement: drop titles, match a lone first/last name to the article's full name, look up only multi-word person names on Wikipedia, and keep a Wikipedia summary only if it's close in meaning to the article (≥ 0.25)** | First run: "Fox" (Liam Fox) got the Wikipedia page for the animal, and "Sandra" and "Mrs Howard" were counted apart from "Sandra Howard". |
+| **Headline = first complete sentence of a short BART summary** | First run: cutting BART at 20 tokens left headlines unfinished ("…contraction in"). |
+| **Reset BART's built-in max_length/min_length** | Lengths are set with max_new_tokens/min_new_tokens; the model's own 142/56 settings made Transformers print a warning on every call. |
 | **Tone compared within the same category** | Politics is more negative than Sport overall, so "more negative than 80% of Politics articles" means more than comparing with all news. |
 
 ---
@@ -161,6 +165,8 @@ All settings are in `config/settings.py`. The ones most likely to be changed:
 | `SUMMARIZER_MODEL`, `SUMMARIZER_MAX_INPUT_TOKENS`, `SUMMARIZER_BATCH_SIZE` | `facebook/bart-large-cnn`, 1024, 8 | Summary model, input limit, articles per GPU batch (lower it if the GPU runs out of memory) |
 | `EXTRACTIVE_SENTENCES` | brief 1, balanced 3, detailed 5 | Size of the extractive fallback summaries |
 | `EMBEDDING_MODEL`, `EMBEDDING_BATCH_SIZE` | `sentence-transformers/all-MiniLM-L6-v2`, 64 | Search model |
+| `QUERY_EXPANSION_METHOD`, `ORIGINAL_QUERY_WEIGHT` | "embedding", 2.0 | Where added search words come from; how much more the user's own words count |
+| `WIKIPEDIA_MIN_SIMILARITY` | 0.25 | A Wikipedia summary must be at least this close in meaning to the article to be shown |
 | `QUERY_EXPANSION_VOCAB_SIZE`, `DUPLICATE_SIMILARITY` | 5000, 0.98 | Words considered for query expansion; above this similarity two articles count as copies |
 | `BBC_SUMMARY_PATH`, `CNN_DM_REPO`, `CNN_DM_TEST_FILE` | `data/raw/bbc-news-summary.zip`, `abisee/cnn_dailymail`, `3.0.0/test-…parquet` | Reference-summary data |
 | `TRANSLATION_MODEL_PATTERN` | Helsinki-NLP | Translation models (TODO) |
@@ -222,12 +228,38 @@ Many CC-News stories (lifestyle, crime, local news) don't fit BBC's 5 categories
 | Emotions for 2,000 articles (~10,000 sentences) | under 1 min / 5–10 min | GPU / CPU |
 | Knowledge graph, 2,000 articles | ~1.5–3 min | CPU (spaCy) |
 | BART download (first run per session) | ~1–2 min | any |
-| BART, 200 articles (balanced) | expected ~2–4 min / much slower | GPU / CPU |
-| Embeddings for 2,225 articles | expected under 1 min | GPU |
+| BART first call (loads the model) | 34 s | GPU |
+| BART, 200 articles (balanced) | 138 s (BBC) / 221 s (CNN/DM, longer articles) | T4 GPU |
+| Embeddings for 2,225 articles | 19 s (incl. model download) | T4 GPU |
+| English CC-News date scan (first run per session) | ~4 min | any |
 
 ### Summaries, search and enhancement (notebook 04)
 
-*The code is finished and tested with stand-in models. The ROUGE scores, search examples and query-expansion comparison will be added here after notebook 04 is run in Colab.*
+**ROUGE (F1), 200 articles per dataset** – saved to `data/results/rouge_scores.csv`:
+
+| Method | BBC R-1 | BBC R-2 | BBC R-L | CNN/DM R-1 | CNN/DM R-2 | CNN/DM R-L | Avg words (BBC / CNN) |
+|---|---|---|---|---|---|---|---|
+| Lead-3 | 0.442 | 0.355 | 0.350 | 0.398 | 0.177 | 0.252 | 60 / 76 |
+| Extractive (TF-IDF) | **0.493** | **0.379** | **0.363** | 0.307 | 0.110 | 0.190 | 89 / 106 |
+| BART | 0.344 | 0.248 | 0.263 | **0.450** | **0.217** | **0.316** | 44 / 56 |
+
+- Reference summaries average 178 words (BBC sample) and 51 words (CNN/DM).
+- BBC's copied-sentence, long references favor the extractive method. CNN/DM's short, human-written highlights favor BART, which was trained on that kind of data.
+- Lead-3 is second on both sets.
+- The BART paper's CNN/DM results (R-1 44.16, R-2 21.28) and the usual Lead-3 baseline (40.4 / 17.6) are close to ours, so the pipeline checks out. The papers use a summary-level ROUGE-L, so R-L isn't comparable.
+- **By category (BBC, ROUGE-L):** Politics and Tech are hardest for every method (Lead-3 0.29 / 0.26, BART 0.22 / 0.21). Those are the longest articles.
+
+**Search examples:**
+
+| Query | Result |
+|---|---|
+| "athletes failing drug tests" | 5 of 5 relevant (scores 0.54–0.58) |
+| "video game consoles" | 5 of 5 relevant |
+| "people losing their jobs" | Semantic: all job-loss or unemployment stories. Keyword: 2 relevant, plus a tennis match and phone recycling |
+| "climate change and the environment" | top 2 relevant, the rest loosely related |
+| Articles like "Apple iPod family expands market" | all 5 are about Apple or portable music (0.58–0.71) |
+
+**Query expansion and enhancement:** changed after the first run (see design decisions); results will be added after the second run.
 
 TODO: results for topics, summaries (ROUGE), multilingual and conversation (intent accuracy).
 
@@ -236,8 +268,8 @@ TODO: results for topics, summaries (ROUGE), multilingual and conversation (inte
 ## 9. Testing
 
 - `pytest` from the project folder (in Colab: `!python -m pytest -q`).
-- **54 tests pass, 2 skipped** (the skipped tests switch on when topic modeling is built).
-- Tests cover data loading and cleaning, the CC-News loader, the classifier (ensemble, multi-label, batch), sentiment over time, unusual weeks, emotions (with a stand-in model so no download is needed), relationships, the knowledge graph and connections, and the full `NewsBot2System`. `tests/test_language_models.py` (21 tests) covers summaries and the BART fallback, ROUGE, the BBC News Summary loader, embeddings and their saved copy, semantic and keyword search, similar articles, query expansion, enhancement and insights – using small stand-in models, so BART and MiniLM aren't downloaded.
+- **59 tests pass, 2 skipped** (the skipped tests switch on when topic modeling is built).
+- Tests cover data loading and cleaning, the CC-News loader, the classifier (ensemble, multi-label, batch), sentiment over time, unusual weeks, emotions (with a stand-in model so no download is needed), relationships, the knowledge graph and connections, and the full `NewsBot2System`. `tests/test_language_models.py` (26 tests) covers summaries and the BART fallback, ROUGE, the BBC News Summary loader, embeddings and their saved copy, semantic and keyword search, similar articles, query expansion, enhancement and insights – using small stand-in models, so BART and MiniLM aren't downloaded.
 
 ---
 
@@ -261,7 +293,9 @@ TODO: results for topics, summaries (ROUGE), multilingual and conversation (inte
 - The data comes from public news sites; no personal data is collected.
 
 **Summaries and search**
-- BART reads only the first 1,024 tokens (~750 words). Summaries written in its own words can include details the article doesn't say, so they should be checked before being relied on.
+- BART reads only the first 1,024 tokens (~750 words) and mostly copies and trims the article's sentences; when it rewrites, it can include details the article doesn't say, so summaries should be checked before being relied on.
+- Brief/balanced/detailed lengths differ less than intended (43 / 46 / 67 words on one test article).
+- Summaries across many articles read like a list unless the articles are about the same event.
 - ROUGE only measures shared words, not whether a summary is correct or readable; each reference set favors one method.
 - Generated headlines are very short summaries, not trained headlines.
 - MiniLM, VADER and the Wikipedia lookup are English-only. Wikipedia describes entities today, not when the article was written.

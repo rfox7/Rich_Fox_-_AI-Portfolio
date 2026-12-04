@@ -173,7 +173,8 @@ class SemanticSearchEngine:
         """Articles closest in meaning to the query.
 
         Args:
-            expand: add related words first (see expand_query).
+            expand: add related words first (see expand_query). The query's own
+                vector counts ORIGINAL_QUERY_WEIGHT times as much as the added words'.
             skip_duplicates: leave out near-identical copies of a higher result
                 (BBC has some duplicate articles).
 
@@ -182,9 +183,12 @@ class SemanticSearchEngine:
             title/category/... when available, and a snippet.
         """
         self._require_index()
-        if expand:
-            query = self.expand_query(query)
         q = self._encode([query])[0]
+        if expand:
+            added = self._added_terms(query)
+            if added:
+                q = settings.ORIGINAL_QUERY_WEIGHT * q + self._encode([" ".join(added)])[0]
+                q = q / np.linalg.norm(q)
         return self._top_results(self.doc_embeddings @ q, top_k, skip_duplicates=skip_duplicates)
 
     def find_similar_articles(self, article_index: int, top_k: int = 5) -> list:
@@ -199,15 +203,26 @@ class SemanticSearchEngine:
         copies = set(np.where(scores > settings.DUPLICATE_SIMILARITY)[0]) | {article_index}
         return self._top_results(scores, top_k, exclude=copies)
 
-    def keyword_search(self, query: str, top_k: int = settings.MAX_SEARCH_RESULTS) -> list:
+    def keyword_search(self, query: str, top_k: int = settings.MAX_SEARCH_RESULTS,
+                       expand: bool = False) -> list:
         """Plain TF-IDF keyword search - the old way, used to show what embeddings and
-        query expansion add. Only finds articles that contain the query's words."""
+        query expansion add. Only finds articles that contain the query's words.
+
+        Args:
+            expand: also search for related words (see expand_query); the query's own
+                words count ORIGINAL_QUERY_WEIGHT times as much as the added ones.
+        """
         self._require_index()
         if self._tfidf is None:
             from sklearn.feature_extraction.text import TfidfVectorizer
             self._tfidf = TfidfVectorizer(stop_words="english", sublinear_tf=True)
             self._tfidf_matrix = self._tfidf.fit_transform(self.texts)
-        scores = (self._tfidf_matrix @ self._tfidf.transform([query]).T).toarray().ravel()
+        q = self._tfidf.transform([query]) * settings.ORIGINAL_QUERY_WEIGHT
+        if expand:
+            added = self._added_terms(query)
+            if added:
+                q = q + self._tfidf.transform([" ".join(added)])
+        scores = (self._tfidf_matrix @ q.T).toarray().ravel()
         results = self._top_results(scores, top_k)
         return [r for r in results if r["score"] > 0]
 
@@ -246,7 +261,8 @@ class SemanticSearchEngine:
         found = []
         for idx in np.argsort(-scores):
             word = str(self.vocab[idx])
-            if word not in found and not self._same_root(word, avoid):
+            # skip variants of the query word AND of words already picked (movie/movies)
+            if word not in found and not self._same_root(word, list(avoid) + found):
                 found.append(word)
                 if len(found) == n:
                     break
@@ -266,7 +282,8 @@ class SemanticSearchEngine:
         for syn in synsets:
             for lemma in syn.lemma_names():
                 word = lemma.lower()
-                if "_" in word or not word.isalpha() or word in found or self._same_root(word, avoid):
+                if "_" in word or not word.isalpha() or word in found \
+                        or self._same_root(word, list(avoid) + found):
                     continue
                 if vocab is not None and word not in vocab:
                     continue  # a synonym the articles never use can't help the search
@@ -275,15 +292,17 @@ class SemanticSearchEngine:
                     return found
         return found
 
-    def expand_query(self, query: str, n_terms: int = 3, method: str = "both") -> str:
+    def expand_query(self, query: str, n_terms: int = 3,
+                     method: str = settings.QUERY_EXPANSION_METHOD) -> str:
         """Add related words to a search query.
 
         Args:
             n_terms: words to add per query word from each method.
             method: "embedding" - the corpus words whose vectors are closest to the
                 query word's vector ("economy" -> inflation, growth, gdp...);
-                "wordnet" - dictionary synonyms that also appear in the articles;
-                "both" (default).
+                "wordnet" - dictionary synonyms that also appear in the articles
+                (in testing these were often the wrong sense: "film" -> "shoot");
+                "both". Default: settings.QUERY_EXPANSION_METHOD ("embedding").
 
         Returns:
             the query with the extra words on the end. The added words are in
@@ -305,6 +324,11 @@ class SemanticSearchEngine:
         self.last_expansion = added
         extra = [w for w in added["embedding"] + added["wordnet"]]
         return " ".join([query.strip()] + list(dict.fromkeys(extra)))
+
+    def _added_terms(self, query: str) -> list:
+        """Just the words expand_query would add."""
+        self.expand_query(query)
+        return list(dict.fromkeys(self.last_expansion["embedding"] + self.last_expansion["wordnet"]))
 
     def cluster_similar_content(self, n_clusters: int = 8):
         """TODO (optional): KMeans on doc_embeddings to group stories."""

@@ -124,10 +124,10 @@
 |---|---|---|
 | `SemanticSearchEngine(model_name=settings.EMBEDDING_MODEL, model=None)` | – | MiniLM loads on first use; `model` lets tests pass a stand-in |
 | `encode_documents(texts, documents=None, cache_name=None, show_progress_bar=True)` | ndarray | One normalized 384-number vector per article. `documents` (DataFrame, same order) adds titles/categories to results. `cache_name` saves to `data/processed/embeddings_<name>.npz` and reuses it if the model and texts are unchanged |
-| `semantic_search(query, top_k=5, expand=False, skip_duplicates=True)` | list of dict | Closest articles: `rank`, `index` (row), `score` (cosine), `title`/`category`/`source`/`date` when present, `snippet`. Near-copies of a higher result (> 0.98) are skipped |
+| `semantic_search(query, top_k=5, expand=False, skip_duplicates=True)` | list of dict | `expand=True` mixes in the added words' vector (the query counts `ORIGINAL_QUERY_WEIGHT`× as much). Closest articles: `rank`, `index` (row), `score` (cosine), `title`/`category`/`source`/`date` when present, `snippet`. Near-copies of a higher result (> 0.98) are skipped |
 | `find_similar_articles(article_index, top_k=5)` | list of dict | Articles most like row `article_index`, leaving out the article and its copies |
-| `keyword_search(query, top_k=5)` | list of dict | Plain TF-IDF search, for comparison; only finds articles containing the words |
-| `expand_query(query, n_terms=3, method="both")` | str | The query plus related words: `"embedding"` (nearest corpus words, spelling variants skipped), `"wordnet"` (synonyms the articles use) or `"both"`. Added words in `last_expansion` |
+| `keyword_search(query, top_k=5, expand=False)` | list of dict | Plain TF-IDF search, for comparison; only finds articles containing the words. `expand=True` adds related words at lower weight |
+| `expand_query(query, n_terms=3, method=settings.QUERY_EXPANSION_METHOD)` | str | The query plus related words: `"embedding"` (default; nearest corpus words, spelling variants of the query and of each other skipped), `"wordnet"` (synonyms the articles use) or `"both"`. Added words in `last_expansion` |
 | `cluster_similar_content(n_clusters=8)` | – | TODO (optional) |
 
 ## `src.language_models.generator.ContentEnhancer`
@@ -135,8 +135,8 @@
 | Method | Returns | Description |
 |---|---|---|
 | `ContentEnhancer(entity_mapper=None, search_engine=None, sentiment=None, topics=None, summarizer=None, classifier=None, graph=None)` | – | Every helper is optional; parts that need a missing helper are skipped |
-| `enhance_article(text, title=None, category=None, article_index=None, n_related=3, n_entities=3, use_wikipedia=False)` | dict | `headline`, `summary`, `category`, `tone` (score, category average, share of its category it's more positive than), `related_articles`, `entities` (mentions, articles in the corpus, main category, `often_with` from the graph, optional `wikipedia`), and `notes` – plain-English sentences |
-| `generate_insights(df, graph=None, max_insights=12)` | list of str | Plain-English findings: category mix, overall tone, most negative/positive category, most negative article, most common emotion, date range and tone change, languages, sources, most-mentioned entities (uses whichever columns exist) |
+| `enhance_article(text, title=None, category=None, article_index=None, n_related=3, n_entities=3, use_wikipedia=False)` | dict | Entity names: titles dropped for people, a lone first/last name counted under the article's matching full name; Wikipedia only for multi-word person names and only if the summary is close in meaning to the article (`wikipedia_note` says why one was skipped). `headline`, `summary`, `category`, `tone` (score, category average, share of its category it's more positive than), `related_articles`, `entities` (mentions, articles in the corpus, main category, `often_with` from the graph, optional `wikipedia`), and `notes` – plain-English sentences |
+| `generate_insights(df, graph=None, max_insights=12, min_month_articles=10)` | list of str | Plain-English findings: category mix, overall tone, most negative/positive category, most negative article, most common emotion, date range and most negative/positive month (months with ≥ `min_month_articles`), languages, sources, most-mentioned entities (uses whichever columns exist) |
 | `wikipedia_summary(name, sentences=2)` | str or None | First sentences of the Wikipedia page (needs internet) |
 | `detect_information_gaps(df, topic)` | – | TODO (optional) |
 

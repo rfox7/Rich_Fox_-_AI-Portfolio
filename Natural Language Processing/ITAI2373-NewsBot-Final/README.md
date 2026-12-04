@@ -17,7 +17,7 @@ NewsBot 2.0 builds on our [midterm NewsBot](../../ITAI2373-NewsBot-Midterm) (95.
 | Module | What it does | Status |
 |---|---|---|
 | **A. Content analysis** | Category with confidence and explanation, tone and emotions over time, unusual news weeks, people/companies/places and how they connect, topics | Classification ✅ (ensemble, multi-label, batch), sentiment over time ✅, emotions ✅, unusual weeks ✅, relationships + knowledge graph ✅, topics TODO |
-| **B. Language understanding** | Article summaries, search by meaning, added context and insights | Summaries ✅ (extractive + BART, 3 lengths, headlines, multi-article), ROUGE on 2 reference sets ✅, semantic search ✅, query expansion ✅, article enhancement + insights ✅ (code done; results after notebook 04 is run) |
+| **B. Language understanding** | Article summaries, search by meaning, added context and insights | Summaries ✅ (extractive + BART, 3 lengths, headlines, multi-article), ROUGE on 2 reference sets ✅, semantic search ✅, query expansion ✅, article enhancement + insights ✅ |
 | **C. Multilingual** | Detect language, translate, compare coverage across languages | TODO |
 | **D. Conversation** | Ask questions like "Show me positive tech news from this week" | TODO |
 
@@ -143,8 +143,9 @@ BBC News Summary is the same 2004–2005 BBC collection as our classification da
 | Emotions | Half of news text is **neutral (50.9%)**; joy is the most common emotion (11.2%). **Politics has the most anger, disgust, fear and sadness** and the least joy; Entertainment and Sport have the most joy; Tech is the most neutral (64.6%) |
 | Entities and knowledge graph | From 2,000 English CC-News articles: **5,597 entities**, 21,501 links and **3,210 relationships** in 1,130 articles. Most mentioned: United States (374 articles), Donald Trump (181), India (170), United Kingdom (113), Hillary Clinton (87). Job titles give the most reliable relationships ("president of" 75, "minister of" 55, "director of" 38), e.g. James Comey → director of → FBI. Donald Trump and Hillary Clinton are directly linked in 48 articles (win, beat, lead) |
 | Topic modeling | TODO |
-| Summarization | Code finished and tested; ROUGE scores for Lead-3, extractive and BART on both reference sets come from running notebook 04 (saved to `data/results/rouge_scores.csv`) |
-| Search and query expansion | Code finished and tested; example searches and the before/after expansion comparison come from running notebook 04 |
+| Summarization (ROUGE-1 / 2 / L, 200 articles each) | **Each method wins on its home ground.** BBC News Summary (copied-sentence references): **extractive 0.49 / 0.38 / 0.36**, Lead-3 0.44 / 0.36 / 0.35, BART 0.34 / 0.25 / 0.26. CNN/DailyMail (human-written): **BART 0.45 / 0.22 / 0.32**, Lead-3 0.40 / 0.18 / 0.25, extractive 0.31 / 0.11 / 0.19. BART's CNN/DM scores match the published ones (44.2 / 21.3 for R-1 / R-2). BART takes ~1 s per article on a T4 GPU |
+| Semantic search | 2,225 BBC articles encoded in 19 s. "Athletes failing drug tests" and "video game consoles" find 5/5 relevant stories; "people losing their jobs" finds job-loss stories that keyword search misses (keyword search returns a tennis match and phone recycling). All 5 articles most like an iPod story are about Apple or portable music |
+| Query expansion, enhancement | Changed after the first run (duplicate words, a wrong Wikipedia match); results after the second run of notebook 04 |
 | Multilingual | TODO |
 | Conversation | TODO (intent accuracy) |
 
@@ -178,9 +179,11 @@ Full details: [docs/individual_contributions.md](docs/individual_contributions.m
 - spaCy's small English model sometimes gets the entity type wrong (it labelled Twitter, Instagram and Tamil Nadu as people, and a lone surname as an organization), and relationships are only found between named entities.
 - Repeated website text can look like news: "Kamala Harris Congress" appears as a person in 89 articles, most likely page menu text. First names on their own ("Hillary") and misspellings ("Jon Bel Edwards") stay as separate entities.
 
-- BART (`bart-large-cnn`) reads only the first 1,024 tokens (~750 words), so the end of a long article is left out of its summary. It can also state things the article doesn't say, which is a known risk of summaries written in the model's own words.
+- BART (`bart-large-cnn`) reads only the first 1,024 tokens (~750 words), so the end of a long article is left out of its summary. In practice it mostly copies and trims the article's own sentences; when it does rewrite, it can state things the article doesn't say.
+- Summary lengths don't separate much (brief 43, balanced 46, detailed 67 words on one test article): BART tends to stop after about three sentences.
+- A summary across many articles only works on articles about the same event; across a mixed set it reads like a list.
 - ROUGE only counts shared words. A good summary in different words scores low, and each reference set favors one method (see Datasets).
-- Generated headlines are just very short BART summaries. The model was never trained to write headlines.
+- Generated headlines are the first sentence of a short BART summary: informative, but much longer than real headlines. The model was never trained to write headlines.
 - Search, query expansion and enhancement only work on English. The embedding model (MiniLM) is English-only, and Wikipedia background describes entities as they are today, not when the article was written.
 - Entity background counts articles that mention a name anywhere, so a common surname ("Johnson") also counts other people with that name.
 
