@@ -83,7 +83,22 @@ TOPIC_METHOD = "lda"  # "lda" or "nmf"
 # Language models (Hugging Face model names)
 # ---------------------------------------------------------------------------
 SUMMARIZER_MODEL = "facebook/bart-large-cnn"
+SUMMARIZER_MAX_INPUT_TOKENS = 1024  # BART's limit; longer articles are cut to this
+SUMMARIZER_BATCH_SIZE = 8           # articles per BART batch (lower it if the GPU runs out of memory)
+EXTRACTIVE_SENTENCES = {"brief": 1, "balanced": 3, "detailed": 5}  # fallback summary sizes
 EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+EMBEDDING_BATCH_SIZE = 64
+QUERY_EXPANSION_VOCAB_SIZE = 5000   # most common corpus words searched for related terms
+DUPLICATE_SIMILARITY = 0.98         # embedding similarity above this = same story
+
+# Reference summaries for ROUGE scoring (two sets - see docs/technical_documentation.md)
+# 1. BBC News Summary (Kaggle, https://www.kaggle.com/datasets/pariza/bbc-news-summary):
+#    the zip as downloaded, or the unzipped folder. Its summaries are extractive.
+BBC_SUMMARY_PATH = RAW_DATA_DIR / "bbc-news-summary.zip"
+# 2. CNN/DailyMail test split (Hugging Face): human-written highlights. Note: BART-large-CNN
+#    was fine-tuned on this dataset's training split, so it has a home-field advantage.
+CNN_DM_REPO = "abisee/cnn_dailymail"
+CNN_DM_TEST_FILE = "3.0.0/test-00000-of-00001.parquet"
 
 # ---------------------------------------------------------------------------
 # Multilingual

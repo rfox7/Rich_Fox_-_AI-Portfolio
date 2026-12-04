@@ -33,4 +33,6 @@ Claude (Anthropic) helped set up the project structure, move midterm code into m
 - sentiment anomalies: `detect_sentiment_anomalies()` and `anomaly_headlines()`, red circles in `plot_sentiment_timeline()`, their tests, and the notebook 02 unusual-weeks section
 - entity relationships and knowledge graph: `extract_relationships()`, `build_knowledge_graph()`, `find_entity_connections()`, `top_entities()` in `src/analysis/ner_extractor.py`, `plot_knowledge_graph()` in `src/utils/visualization.py`, `tests/test_ner.py`, and the notebook 02 entities section, plus the entity-name cleanup (spelling variants, photo credits, a website's own name, surname merging)
 
+- language models (Module B, notebook 04): the extractive and BART summarizer, headlines and multi-article summaries in `src/language_models/summarizer.py`; `rouge_scores()` and `rouge_table()` in `src/utils/evaluation.py`; the BBC News Summary and CNN/DailyMail loaders in `src/data_processing/data_validator.py`; embeddings, semantic and keyword search, similar articles and query expansion in `src/language_models/embeddings.py`; `enhance_article()` and `generate_insights()` in `src/language_models/generator.py`; `tests/test_language_models.py`; and notebook 04
+
 TODO: add any other AI help as it happens.

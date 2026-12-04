@@ -1,0 +1,335 @@
+"""Tests for Module B - summaries, ROUGE, semantic search, query expansion, enhancement.
+
+The real models (BART ~1.6 GB, MiniLM ~90 MB) aren't downloaded here: small
+stand-ins with the same methods are used instead, so these run fast and offline.
+"""
+
+import zipfile
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from config import settings
+from src.language_models.embeddings import SemanticSearchEngine
+from src.language_models.generator import ContentEnhancer
+from src.language_models.summarizer import IntelligentSummarizer, split_sentences
+from src.utils.evaluation import rouge_scores, rouge_table
+
+ARTICLE = (
+    "The central bank raised interest rates on Tuesday to fight rising inflation. "
+    "It was the third rate rise this year. "
+    "The weather in London was mild. "
+    "Economists said higher rates could slow economic growth and hurt house prices. "
+    "Shares in banks rose after the inflation announcement. "
+    "A local cat show was cancelled."
+)
+
+
+# ---------------------------------------------------------------------------
+# Stand-in embedding model: words in the same group get similar vectors
+# ---------------------------------------------------------------------------
+GROUPS = {
+    "econ": ["economy", "economic", "economies", "inflation", "growth", "gdp", "recession",
+             "bank", "rates", "prices"],
+    "sport": ["football", "match", "goal", "league", "club", "striker"],
+    "tech": ["phone", "software", "internet", "computer", "broadband"],
+}
+WORD_GROUP = {w: g for g, words in GROUPS.items() for w in words}
+GROUP_DIM = {g: i for i, g in enumerate(GROUPS)}
+DIM = 32
+
+
+class FakeEncoder:
+    """Mimics SentenceTransformer.encode with a bag-of-words model."""
+
+    def __init__(self):
+        self.calls = 0
+
+    @staticmethod
+    def _word_vec(word):
+        v = np.zeros(DIM, dtype=np.float32)
+        rng = np.random.default_rng(abs(hash(word)) % (2 ** 32))
+        v[len(GROUPS):] = rng.normal(0, 0.15, DIM - len(GROUPS))
+        if word in WORD_GROUP:
+            v[GROUP_DIM[WORD_GROUP[word]]] = 1.0
+        return v
+
+    def encode(self, texts, batch_size=32, normalize_embeddings=True, convert_to_numpy=True,
+               show_progress_bar=False):
+        self.calls += 1
+        out = []
+        for t in texts:
+            words = [w.strip(".,").lower() for w in str(t).split()] or ["empty"]
+            v = sum(self._word_vec(w) for w in words)
+            out.append(v / (np.linalg.norm(v) or 1))
+        return np.array(out)
+
+
+CORPUS = pd.DataFrame({
+    "title": ["Inflation hits high", "Growth slows", "Economy report", "Cup final",
+              "League win", "New phone", "Broadband boom", "Economy report copy"],
+    "category": ["Business", "Business", "Business", "Sport", "Sport", "Tech", "Tech", "Business"],
+    "content": [
+        "inflation rose as prices climbed and the bank raised rates",
+        "growth slowed and gdp fell close to recession",
+        "the economy and economic outlook worried the bank",
+        "the striker scored a goal as the club won the match",
+        "the football club won the league after a late goal",
+        "a new phone with faster software went on sale",
+        "broadband and internet use grew as computer sales rose",
+        "the economy and economic outlook worried the bank",  # duplicate of row 2
+    ],
+})
+
+
+@pytest.fixture
+def engine(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "PROCESSED_DATA_DIR", tmp_path)
+    eng = SemanticSearchEngine(model=FakeEncoder())
+    eng.encode_documents(CORPUS["content"], documents=CORPUS, cache_name="test",
+                         show_progress_bar=False)
+    return eng
+
+
+# ---------------------------------------------------------------------------
+# Summaries
+# ---------------------------------------------------------------------------
+def test_split_sentences():
+    assert len(split_sentences(ARTICLE)) == 6
+    assert split_sentences("") == []
+
+
+def test_extractive_keeps_top_sentences_in_order():
+    summ = IntelligentSummarizer(use_transformer=False)
+    summary = summ.summarize_extractive(ARTICLE, n_sentences=3)
+    picked = split_sentences(summary)
+    assert len(picked) == 3
+    sentences = split_sentences(ARTICLE)
+    positions = [sentences.index(s) for s in picked]
+    assert positions == sorted(positions)          # original order kept
+    assert "cat show" not in summary                # filler left out
+    assert summ.last_method == "extractive"
+
+
+def test_extractive_short_text_returned_whole():
+    summ = IntelligentSummarizer(use_transformer=False)
+    assert summ.summarize_extractive("Only one sentence here.", 3) == "Only one sentence here."
+
+
+def test_bart_falls_back_to_extractive_sizes():
+    summ = IntelligentSummarizer(use_transformer=False)
+    assert len(split_sentences(summ.summarize_article(ARTICLE, "brief"))) == 1
+    assert len(split_sentences(summ.summarize_article(ARTICLE, "detailed"))) == 5
+    with pytest.raises(ValueError):
+        summ.summarize_article(ARTICLE, "tiny")
+
+
+def test_failed_model_load_falls_back(monkeypatch):
+    summ = IntelligentSummarizer(model_name="no-such/model-anywhere")
+    import builtins
+    real_import = builtins.__import__
+
+    def no_transformers(name, *args, **kwargs):
+        if name == "transformers":
+            raise ImportError("not installed")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", no_transformers)
+    assert summ.summarize_article(ARTICLE, "balanced")
+    assert summ.last_method == "extractive" and summ.use_transformer is False
+
+
+def test_bart_path_and_multi_article(monkeypatch):
+    summ = IntelligentSummarizer()
+    summ.model = object()  # pretend BART is loaded
+    calls = []
+
+    def fake_generate(texts, min_new, max_new, batch_size):
+        calls.append((len(texts), min_new, max_new))
+        return [f"Summary {i}. Extra sentence." for i in range(len(texts))]
+
+    monkeypatch.setattr(summ, "_generate", fake_generate)
+    assert summ.summarize_article(ARTICLE, "brief") == "Summary 0. Extra sentence."
+    assert summ.last_method == "bart"
+    assert summ.generate_headline(ARTICLE) == "Summary 0"
+
+    multi = summ.summarize_multiple_articles([ARTICLE, "Football news. The club won.", ARTICLE])
+    assert multi.startswith("Summary")
+    assert calls[-2][0] == 3 and calls[-1][0] == 1   # 3 briefs, then 1 combined summary
+    assert "None of the" in summ.summarize_multiple_articles([ARTICLE], focus_topic="volcano")
+
+
+def test_headline_fallback_is_short():
+    summ = IntelligentSummarizer(use_transformer=False)
+    assert 0 < len(summ.generate_headline(ARTICLE).split()) <= 12
+
+
+# ---------------------------------------------------------------------------
+# ROUGE
+# ---------------------------------------------------------------------------
+def test_rouge_scores():
+    same = rouge_scores("the bank raised rates", "the bank raised rates")
+    assert same == {"rouge1": 1.0, "rouge2": 1.0, "rougeL": 1.0}
+    none = rouge_scores("the bank raised rates", "football club won")
+    assert none["rouge1"] == 0.0
+    detail = rouge_scores("the bank raised rates", "the bank cut rates", detail=True)
+    assert set(detail["rouge1"]) == {"precision", "recall", "f1"}
+    assert rouge_scores("rates rising", "rate rises")["rouge1"] == 1.0  # stemming
+
+
+def test_rouge_table():
+    refs = ["the bank raised rates", "the club won the cup"]
+    table = rouge_table(refs, {"good": refs, "bad": ["cats and dogs", "sunny weather"]})
+    assert table.loc["good", "rouge1"] == 1.0
+    assert table.loc["bad", "rouge1"] < table.loc["good", "rouge1"]
+    assert "avg_words" in table.columns
+    with pytest.raises(ValueError):
+        rouge_table(refs, {"short": ["one"]})
+
+
+# ---------------------------------------------------------------------------
+# Reference-summary loader
+# ---------------------------------------------------------------------------
+def test_load_bbc_summary_dataset_zip(tmp_path):
+    from src.data_processing.data_validator import load_bbc_summary_dataset
+
+    zpath = tmp_path / "bbc.zip"
+    with zipfile.ZipFile(zpath, "w") as zf:
+        for root in ("BBC News Summary", "bbc news summary/BBC News Summary"):  # two copies
+            zf.writestr(f"{root}/News Articles/business/001.txt",
+                        "Bank raises rates\n\nThe bank raised rates. Prices rose.\n\nShares fell.")
+            zf.writestr(f"{root}/Summaries/business/001.txt", "The bank raised rates.Shares fell.")
+            zf.writestr(f"{root}/News Articles/sport/002.txt", "Club wins\n\nThe club won the cup.")
+    df = load_bbc_summary_dataset(zpath)
+    assert len(df) == 1                       # duplicates merged; sport has no summary
+    row = df.iloc[0]
+    assert row["title"] == "Bank raises rates" and row["category"] == "Business"
+    assert row["content"] == "The bank raised rates. Prices rose. Shares fell."
+    assert row["reference"] == "The bank raised rates. Shares fell."   # glued sentences fixed
+
+
+def test_load_bbc_summary_missing_file(tmp_path):
+    from src.data_processing.data_validator import load_bbc_summary_dataset
+    with pytest.raises(FileNotFoundError):
+        load_bbc_summary_dataset(tmp_path / "missing.zip")
+
+
+# ---------------------------------------------------------------------------
+# Semantic search
+# ---------------------------------------------------------------------------
+def test_encode_documents_caches(engine, tmp_path):
+    assert engine.doc_embeddings.shape == (len(CORPUS), DIM)
+    assert (tmp_path / "embeddings_test.npz").exists()
+    again = SemanticSearchEngine(model=FakeEncoder())
+    again.encode_documents(CORPUS["content"], documents=CORPUS, cache_name="test",
+                           show_progress_bar=False)
+    assert again.model.calls == 0                                   # loaded, not re-encoded
+    assert np.allclose(again.doc_embeddings, engine.doc_embeddings)
+    changed = SemanticSearchEngine(model=FakeEncoder())
+    changed.encode_documents(list(CORPUS["content"][:3]), cache_name="test", show_progress_bar=False)
+    assert changed.model.calls == 1                                 # different texts -> re-encoded
+
+
+def test_semantic_search_finds_meaning_and_skips_duplicates(engine):
+    results = engine.semantic_search("recession worries", top_k=4)
+    assert results[0]["category"] == "Business"
+    assert {r["rank"] for r in results} == {1, 2, 3, 4}
+    indexes = [r["index"] for r in results]
+    assert not (2 in indexes and 7 in indexes)                      # copy skipped
+    assert "snippet" in results[0] and "title" in results[0]
+
+
+def test_find_similar_articles_excludes_itself_and_copies(engine):
+    similar = engine.find_similar_articles(2, top_k=3)
+    indexes = [r["index"] for r in similar]
+    assert 2 not in indexes and 7 not in indexes
+    assert similar[0]["category"] == "Business"
+    with pytest.raises(IndexError):
+        engine.find_similar_articles(99)
+
+
+def test_search_needs_encoding_first():
+    with pytest.raises(RuntimeError):
+        SemanticSearchEngine(model=FakeEncoder()).semantic_search("anything")
+
+
+# ---------------------------------------------------------------------------
+# Query expansion
+# ---------------------------------------------------------------------------
+def test_expand_query_embedding_adds_related_not_variants(engine):
+    expanded = engine.expand_query("economy", n_terms=3, method="embedding")
+    added = engine.last_expansion["embedding"]
+    assert expanded.startswith("economy ") and len(added) == 3
+    assert "economic" not in added and "economies" not in added    # spelling variants skipped
+    assert all(WORD_GROUP.get(w) == "econ" for w in added)
+
+
+def test_expand_query_wordnet_only_uses_corpus_words(engine):
+    engine.expand_query("economy", method="embedding")              # builds the vocabulary
+    engine.expand_query("rise", n_terms=5, method="wordnet")
+    assert all(w in set(engine.vocab) for w in engine.last_expansion["wordnet"])
+    with pytest.raises(ValueError):
+        engine.expand_query("economy", method="magic")
+
+
+def test_keyword_search_vs_expansion(engine):
+    plain = engine.keyword_search("economy", top_k=5)
+    assert {r["index"] for r in plain} <= {2, 7}                    # only exact-word matches
+    expanded = engine.keyword_search(engine.expand_query("economy", method="embedding"), top_k=5)
+    assert len({r["index"] for r in expanded} - {2, 7}) >= 1        # finds inflation/growth articles
+
+
+# ---------------------------------------------------------------------------
+# Enhancement and insights
+# ---------------------------------------------------------------------------
+class FakeEntityMapper:
+    def extract_entities(self, text):
+        return [{"text": "the bank", "label": "ORG"}, {"text": "Bank", "label": "ORG"},
+                {"text": "London", "label": "GPE"}, {"text": "Tuesday", "label": "DATE"}]
+
+    @staticmethod
+    def canonical_name(text):
+        return text.replace("the ", "").capitalize()
+
+
+def test_enhance_article(engine):
+    from src.analysis.sentiment_analyzer import SentimentEvolutionTracker
+
+    enh = ContentEnhancer(entity_mapper=FakeEntityMapper(), search_engine=engine,
+                          sentiment=SentimentEvolutionTracker(),
+                          summarizer=IntelligentSummarizer(use_transformer=False))
+    out = enh.enhance_article(CORPUS["content"][0], title="Inflation hits high", article_index=0)
+    assert out["category"] == "Business"                           # taken from the corpus row
+    assert len(out["related_articles"]) == 3
+    assert 0 not in [r["index"] for r in out["related_articles"]]
+    assert "category_average" in out["tone"] and 0 <= out["tone"]["more_positive_than"] <= 1
+    names = [e["name"] for e in out["entities"]]
+    assert names[0] == "Bank" and "Tuesday" not in names           # DATE isn't a key entity
+    assert out["entities"][0]["mentions"] == 2
+    assert out["entities"][0]["corpus_articles"] >= 2
+    assert out["headline"] and out["summary"]
+    assert any("Related coverage" in n for n in out["notes"])
+
+
+def test_enhance_article_without_helpers():
+    out = ContentEnhancer().enhance_article("Some text.", category="Tech")
+    assert out["category"] == "Tech" and out["notes"] == []
+
+
+def test_generate_insights():
+    df = pd.DataFrame({
+        "title": [f"t{i}" for i in range(12)],
+        "category": ["Politics"] * 6 + ["Sport"] * 6,
+        "compound": [-0.3, -0.2, -0.1, 0.0, -0.4, 0.1, 0.3, 0.2, 0.4, 0.1, 0.0, 0.2],
+        "date": pd.date_range("2016-01-01", periods=12, freq="15D"),
+        "source": ["a.com"] * 8 + ["b.com"] * 4,
+    })
+    insights = ContentEnhancer().generate_insights(df)
+    text = " ".join(insights)
+    assert "12 articles across 2 categories" in text
+    assert "Politics coverage was the most negative" in text
+    assert "Sport coverage was the most positive" in text
+    assert "Most negative article: \"t4\"" in text
+    assert "busiest month" in text and "2 sources" in text
+    assert ContentEnhancer().generate_insights(pd.DataFrame()) == ["No articles to analyze."]

@@ -15,7 +15,8 @@ NewsBot 2.0 is a news analysis system built in Python. It reads news articles an
 - **what they're about** (category, with a confidence score and the words behind it)
 - **how they feel** (positive/negative tone and emotions, and how that changes week to week)
 - **who and what is in them** (people, organizations, places) and **how those are connected**
-- *(TODO)* the main topics, short summaries, search by meaning, other languages, and a chat-style question interface
+- **short summaries and headlines**, **search by meaning**, related words for searches, and **added context** for an article (related stories, background on key names, how its tone compares)
+- *(TODO)* the main topics, other languages, and a chat-style question interface
 
 It grows out of our midterm NewsBot, which classified BBC News articles with 95.1% accuracy.
 
@@ -64,8 +65,10 @@ It grows out of our midterm NewsBot, which classified BBC News articles with 95.
 | Sentiment | `src/analysis/sentiment_analyzer.py` | 6 | Tone per article, tone over time, unusual weeks, emotions | ✅ |
 | Entities and relationships | `src/analysis/ner_extractor.py` | 5, 8 | Named entities, who-did-what relationships, knowledge graph, connections | ✅ |
 | Topics | `src/analysis/topic_modeler.py` | 9 | LDA/NMF topics and trends | TODO |
-| Summaries | `src/language_models/summarizer.py` | 10 | Short summaries, headlines | TODO |
-| Search | `src/language_models/embeddings.py` | 10 | Search by meaning, similar articles | TODO |
+| Summaries | `src/language_models/summarizer.py` | 10 | Extractive and BART summaries (3 lengths), multi-article summary, headlines | ✅ |
+| Search | `src/language_models/embeddings.py` | 10 | Embeddings (saved to disk), search by meaning, similar articles, keyword search for comparison, query expansion | ✅ (clustering TODO, optional) |
+| Enhancement and insights | `src/language_models/generator.py` | 10–11 | Related articles, entity background, tone vs. category; plain-English findings across many articles | ✅ |
+| ROUGE | `src/utils/evaluation.py` | 10 | ROUGE-1/2/L per summary and averaged per method | ✅ |
 | Multilingual | `src/multilingual/` | 11 | Language detection, translation, comparison | TODO |
 | Conversation | `src/conversation/` | 12 | Questions in plain English | TODO |
 | Charts | `src/utils/visualization.py` | – | Confusion matrix, tone timeline (unusual weeks circled), knowledge graph (sizes scaled to the largest entity; unlinked entities listed underneath) | ✅ (topic chart TODO) |
@@ -89,6 +92,17 @@ It grows out of our midterm NewsBot, which classified BBC News articles with 95.
 
 French was planned but dropped, because Hugging Face has no parquet copy of French CC-News.
 
+**Reference summaries for ROUGE (notebook 04).** Neither main dataset has reference summaries, so two more sets are used:
+
+| | BBC News Summary (Kaggle, pariza) | CNN/DailyMail 3.0.0, test split (Hugging Face) |
+|---|---|---|
+| Loader | `load_bbc_summary_dataset(path)` – the zip or unzipped folder | `load_cnn_dailymail(n_articles=200, max_words=800)` |
+| Size used | 2,225 articles; 200 scored (40 per category) | 200 random articles of ≤ 800 words |
+| References | extractive (copied sentences) | written by people (highlights) |
+| Favors | extractive methods | BART (fine-tuned on the training split) |
+
+The Kaggle zip holds every file twice (two nested copies), so the loader keeps one of each. Its summaries join sentences with no space ("profits.The firm"), so the loader puts the space back. BBC News Summary has real headlines and normal capitalization, so it's also the corpus for search and enhancement.
+
 ---
 
 ## 4. Design decisions
@@ -108,7 +122,17 @@ French was planned but dropped, because Hugging Face has no parquet copy of Fren
 | **Clean up entity names before building the graph** | The first real run showed the same place under four names ("US", "U.S", "United States", "America"), photo credits ("Brendan McDermid / Reuters") and a website's own name on every page ("Automotive World", 104 articles). Spelling variants are mapped to one name, credits and links are dropped, and a site's own name is ignored on its own pages. |
 | **English only for sentiment, emotions and relationships** | VADER, the emotion model and `en_core_web_sm` are English models. Other languages need translating first (notebook 05). |
 
-TODO: decisions for topics, summaries, search, multilingual and conversation.
+| **Load BART with `AutoModelForSeq2SeqLM` + `generate()`**, not `pipeline("summarization")` | Transformers v5 (what Colab installs) removed the summarization and translation pipelines. Loading the model directly works on v4 and v5. BART-large-CNN's own settings (4 beams, length penalty 2.0, no repeated 3-word phrases) are passed explicitly. |
+| **Extractive fallback = sum of TF-IDF word weights per sentence**, top sentences kept in original order | Needs no download or GPU, so summaries still work if BART can't load or runs out of memory. TF-IDF is fitted on the article's own sentences, so words that matter in this article score highest. |
+| **Three summary lengths** (brief 20–60, balanced 40–120, detailed 80–200 new tokens; extractive 1 / 3 / 5 sentences) | Matches the requirement for adjustable length. Very short inputs get a smaller limit so BART doesn't pad. |
+| **Input cut to 1,024 tokens** | BART's limit. News puts the main facts first, so the cut part is usually background. |
+| **ROUGE on two reference sets plus a Lead-3 baseline** | Each set favors one method (see Data). Lead-3 (first 3 sentences) is the standard news baseline, so it shows whether a method beats the simplest option. Words are stemmed before matching. |
+| **all-MiniLM-L6-v2 embeddings, normalized** | Small (90 MB) and fast; with normalized vectors, cosine similarity is a dot product. Vectors are saved to `data/processed/embeddings_<name>.npz` with a fingerprint of the model and texts, so they're reused only if nothing changed. |
+| **Skip near-copies in results** (similarity > 0.98) | BBC has duplicate articles, which would otherwise fill the top results. |
+| **Keep a plain keyword (TF-IDF) search** | It's the "before" in the comparison that shows what embeddings and query expansion add. |
+| **Query expansion from the corpus's own words** (embedding neighbors + WordNet synonyms the articles actually use) | WordNet alone suggests dictionary words the articles never use ("economy" → "thriftiness"). Nearest words in the embedding space give related news words (inflation, growth). Spelling variants (economic, economies) are skipped because they add nothing. |
+| **Entity background from our own articles, Wikipedia optional** | Article counts and main category always work offline. Wikipedia's summary API adds a description when there's internet, but describes the entity today, not in 2004–2005. |
+| **Tone compared within the same category** | Politics is more negative than Sport overall, so "more negative than 80% of Politics articles" means more than comparing with all news. |
 
 ---
 
@@ -134,7 +158,12 @@ All settings are in `config/settings.py`. The ones most likely to be changed:
 | `GRAPH_MAX_ENTITIES_PER_ARTICLE`, `GRAPH_MIN_MENTIONS` | 10, 2 | Keeps the knowledge graph readable |
 | `SUPPORTED_LANGUAGES` | en, es, de, it | Languages loaded from CC-News |
 | `N_TOPICS`, `TOPIC_METHOD` | 10, "lda" | Topic model (TODO) |
-| `SUMMARIZER_MODEL`, `EMBEDDING_MODEL`, `TRANSLATION_MODEL_PATTERN` | BART, MiniLM, Helsinki-NLP | Models for the TODO modules |
+| `SUMMARIZER_MODEL`, `SUMMARIZER_MAX_INPUT_TOKENS`, `SUMMARIZER_BATCH_SIZE` | `facebook/bart-large-cnn`, 1024, 8 | Summary model, input limit, articles per GPU batch (lower it if the GPU runs out of memory) |
+| `EXTRACTIVE_SENTENCES` | brief 1, balanced 3, detailed 5 | Size of the extractive fallback summaries |
+| `EMBEDDING_MODEL`, `EMBEDDING_BATCH_SIZE` | `sentence-transformers/all-MiniLM-L6-v2`, 64 | Search model |
+| `QUERY_EXPANSION_VOCAB_SIZE`, `DUPLICATE_SIMILARITY` | 5000, 0.98 | Words considered for query expansion; above this similarity two articles count as copies |
+| `BBC_SUMMARY_PATH`, `CNN_DM_REPO`, `CNN_DM_TEST_FILE` | `data/raw/bbc-news-summary.zip`, `abisee/cnn_dailymail`, `3.0.0/test-…parquet` | Reference-summary data |
+| `TRANSLATION_MODEL_PATTERN` | Helsinki-NLP | Translation models (TODO) |
 | `NEWS_API_KEY`, `HF_TOKEN`, `NEWSBOT_LOG_LEVEL` | read from environment variables | Never stored in the repo |
 
 ---
@@ -192,6 +221,13 @@ Many CC-News stories (lifestyle, crime, local news) don't fit BBC's 5 categories
 | CC-News sample download (first run per session) | a few minutes | any |
 | Emotions for 2,000 articles (~10,000 sentences) | under 1 min / 5–10 min | GPU / CPU |
 | Knowledge graph, 2,000 articles | ~1.5–3 min | CPU (spaCy) |
+| BART download (first run per session) | ~1–2 min | any |
+| BART, 200 articles (balanced) | expected ~2–4 min / much slower | GPU / CPU |
+| Embeddings for 2,225 articles | expected under 1 min | GPU |
+
+### Summaries, search and enhancement (notebook 04)
+
+*The code is finished and tested with stand-in models. The ROUGE scores, search examples and query-expansion comparison will be added here after notebook 04 is run in Colab.*
 
 TODO: results for topics, summaries (ROUGE), multilingual and conversation (intent accuracy).
 
@@ -200,8 +236,8 @@ TODO: results for topics, summaries (ROUGE), multilingual and conversation (inte
 ## 9. Testing
 
 - `pytest` from the project folder (in Colab: `!python -m pytest -q`).
-- **33 tests pass, 2 skipped** (the skipped tests switch on when topic modeling is built).
-- Tests cover data loading and cleaning, the CC-News loader, the classifier (ensemble, multi-label, batch), sentiment over time, unusual weeks, emotions (with a stand-in model so no download is needed), relationships, the knowledge graph and connections, and the full `NewsBot2System`.
+- **54 tests pass, 2 skipped** (the skipped tests switch on when topic modeling is built).
+- Tests cover data loading and cleaning, the CC-News loader, the classifier (ensemble, multi-label, batch), sentiment over time, unusual weeks, emotions (with a stand-in model so no download is needed), relationships, the knowledge graph and connections, and the full `NewsBot2System`. `tests/test_language_models.py` (21 tests) covers summaries and the BART fallback, ROUGE, the BBC News Summary loader, embeddings and their saved copy, semantic and keyword search, similar articles, query expansion, enhancement and insights – using small stand-in models, so BART and MiniLM aren't downloaded.
 
 ---
 
@@ -223,5 +259,12 @@ TODO: results for topics, summaries (ROUGE), multilingual and conversation (inte
 - Sentiment and emotion scores describe word choice, not the truth or fairness of a story; they shouldn't be used to judge sources or people on their own.
 - The knowledge graph links people who appear in the same article, which is not evidence of any real connection between them.
 - The data comes from public news sites; no personal data is collected.
+
+**Summaries and search**
+- BART reads only the first 1,024 tokens (~750 words). Summaries written in its own words can include details the article doesn't say, so they should be checked before being relied on.
+- ROUGE only measures shared words, not whether a summary is correct or readable; each reference set favors one method.
+- Generated headlines are very short summaries, not trained headlines.
+- MiniLM, VADER and the Wikipedia lookup are English-only. Wikipedia describes entities today, not when the article was written.
+- Entity background counts every article that contains the name, so a shared surname also counts other people.
 
 TODO: limitations of the remaining modules.

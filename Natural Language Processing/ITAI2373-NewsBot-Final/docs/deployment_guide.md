@@ -5,7 +5,7 @@
 - Python 3.10 or newer
 - About 4 GB free disk space for the language models (downloaded on first use)
 - Internet access to Hugging Face (CC-News data and models) and Kaggle (BBC data)
-- A GPU is optional. Notebook 02's emotion step, and later summaries and translation, run much faster with one.
+- A GPU is optional. Notebook 02's emotion step, notebook 04's BART summaries, and later translation run much faster with one.
 
 ## 2. Google Colab (easiest)
 
@@ -17,12 +17,14 @@
    | 01 Data Exploration | CPU |
    | 02 Classification, sentiment, emotions, entities | **T4 GPU** (emotion model) |
    | 03 Topic Modeling | CPU |
-   | 04 Language Models | **T4 GPU** |
+   | 04 Language Models | **T4 GPU** (BART summaries, embeddings) |
    | 05 Multilingual | **T4 GPU** |
    | 06–07 | TODO |
 
 3. Run the first cell. It clones the repo, installs `requirements.txt`, downloads the spaCy English model, and asks you to choose `BBC News Train.csv` from your computer.
 4. **Runtime → Run all.**
+
+Notebook 04 also asks for the BBC News Summary zip (see Data below).
 
 **After pushing new code:** Colab keeps the copy it cloned. Either use **Runtime → Disconnect and delete runtime**, or run `!git -C /content/repo pull` and then **Runtime → Restart session**.
 
@@ -45,11 +47,14 @@ import sys
 !{sys.executable} -m spacy download en_core_web_sm
 ```
 
-`requirements.txt` includes `torch` and `transformers` (about 2–3 GB on Windows).
+`requirements.txt` includes `torch` and `transformers` (about 2–3 GB on Windows). The code works with Transformers v4 and v5. v5 removed `pipeline("summarization")`, so BART is loaded with `AutoModelForSeq2SeqLM` instead.
 
 ## 4. Data
 
 - **BBC News:** download `BBC News Train.csv` from https://www.kaggle.com/competitions/learn-ai-bbc/data and put it in `data/raw/`. It's not in the repo (Kaggle rules); `.gitignore` keeps it out.
+- **BBC News Summary** (notebook 04 only): download the zip from https://www.kaggle.com/datasets/pariza/bbc-news-summary and save it as `data/raw/bbc-news-summary.zip` (or choose it when notebook 04 asks). Also git-ignored.
+- **CNN/DailyMail** (notebook 04 only): nothing to download by hand. `load_cnn_dailymail()` fetches the test split (one parquet file) from Hugging Face.
+- **Models** (notebook 04): `facebook/bart-large-cnn` (~1.6 GB) and `all-MiniLM-L6-v2` (~90 MB) download on first use. Search vectors are saved to `data/processed/embeddings_*.npz`.
 - **CC-News:** nothing to download by hand. `load_ccnews_dataset()` downloads a sample from Hugging Face the first time and saves it in `data/processed/` (also git-ignored).
 
 ## 5. API keys (optional)
@@ -66,7 +71,7 @@ Never put a real key in a notebook or any file in the repo.
 pytest
 ```
 
-Expected: **33 passed, 2 skipped**. In Colab: `!python -m pytest -q` after the setup cell.
+Expected: **54 passed, 2 skipped**. In Colab: `!python -m pytest -q` after the setup cell.
 
 ## 7. Web app (bonus)
 

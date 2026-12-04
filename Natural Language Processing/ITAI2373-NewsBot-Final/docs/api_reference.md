@@ -19,6 +19,8 @@
 | `load_bbc_dataset(path=settings.BBC_DATASET_PATH)` | DataFrame | BBC News CSV in the standard columns: `article_id`, `title` (first 8 words), `content`, `category`, `date` (empty), `source`, `language` |
 | `load_ccnews_dataset(languages=None, n_per_language=2000, start_date=None, end_date=None, min_articles_per_month=500, min_words=80, seed=42, use_cache=True)` | DataFrame | Dated CC-News sample in the standard columns, the same number of articles per month for every language, limited to the months all languages share. Saved in `data/processed/` |
 | `load_all_datasets(**ccnews_kwargs)` | DataFrame | BBC + CC-News together |
+| `load_bbc_summary_dataset(path=settings.BBC_SUMMARY_PATH)` | DataFrame | BBC News Summary (Kaggle zip or unzipped folder): `article_id`, `category`, `title` (real headline), `content`, `reference` (extractive summary). Duplicate copies in the zip are merged; glued sentences are fixed |
+| `load_cnn_dailymail(n_articles=200, seed=42, max_words=None)` | DataFrame | Random sample of the CNN/DailyMail 3.0.0 **test** split from Hugging Face: `article_id`, `content`, `reference` (highlights) |
 | `clean_ccnews(raw, language, min_words=80)` | DataFrame | Maps raw CC-News rows to the standard columns; drops rows with no title/date, short articles and duplicates |
 | `ccnews_month_coverage(language)` | DataFrame | Articles per month (and where to find them) in a language's full CC-News data |
 | `shared_months(languages, min_articles_per_month=500, start_date=None, end_date=None)` | list | Months every language covers with enough articles |
@@ -97,6 +99,45 @@
 | `classification_metrics(y_true, y_pred)` | dict | Accuracy, macro F1 and the per-category report |
 | `topic_diversity(topic_words)` | float | Share of unique words across topics (1.0 = no overlap) |
 | `export_json(results, name="analysis")` | str | Saves results to `data/results/<name>_<timestamp>.json`; returns the path |
-| `topic_coherence`, `rouge_scores`, `intent_accuracy`, `export_markdown_report` | – | TODO |
+| `rouge_scores(reference, summary, detail=False)` | dict | ROUGE-1/2/L F1 (stemmed). With `detail=True`, precision, recall and F1 for each |
+| `rouge_table(references, systems)` | DataFrame | Average ROUGE per method; `systems = {"name": [summaries...]}`; adds `avg_words` |
+| `topic_coherence`, `intent_accuracy`, `export_markdown_report` | – | TODO |
 
-## TODO: TopicModeler, IntelligentSummarizer, SemanticSearchEngine, ContentEnhancer, LanguageDetector, Translator, CrossLingualAnalyzer, IntentClassifier, QueryProcessor, ResponseGenerator
+## `src.language_models.summarizer.IntelligentSummarizer`
+
+| Method | Returns | Description |
+|---|---|---|
+| `IntelligentSummarizer(model_name=settings.SUMMARIZER_MODEL, use_transformer=True)` | – | BART loads on first use (~1.6 GB). `use_transformer=False` = extractive only |
+| `summarize_extractive(text, n_sentences=3)` | str | The n sentences with the highest total TF-IDF weight, in original order. No GPU or download |
+| `summarize_article(text, summary_type="balanced")` | str | BART summary: `"brief"`, `"balanced"` or `"detailed"`. Input cut to 1,024 tokens. Falls back to extractive (1 / 3 / 5 sentences) if BART can't load or fails |
+| `summarize_many(texts, summary_type="balanced", batch_size=8)` | list | Same, for many articles in GPU batches |
+| `summarize_multiple_articles(texts, focus_topic=None, summary_type="balanced")` | str | Brief summary of each article, then one summary of those. `focus_topic` keeps only articles that mention it |
+| `generate_headline(text)` | str | One-line headline (a very short BART summary; extractive fallback cut to 12 words) |
+| `assess_summary_quality(reference, summary)` | dict | ROUGE scores (same as `rouge_scores`) |
+| `last_method` | str | `"bart"` or `"extractive"` – what the last call actually used |
+
+`split_sentences(text)` (same module) splits text into sentences with NLTK, or a simple rule if NLTK data is missing.
+
+## `src.language_models.embeddings.SemanticSearchEngine`
+
+| Method | Returns | Description |
+|---|---|---|
+| `SemanticSearchEngine(model_name=settings.EMBEDDING_MODEL, model=None)` | – | MiniLM loads on first use; `model` lets tests pass a stand-in |
+| `encode_documents(texts, documents=None, cache_name=None, show_progress_bar=True)` | ndarray | One normalized 384-number vector per article. `documents` (DataFrame, same order) adds titles/categories to results. `cache_name` saves to `data/processed/embeddings_<name>.npz` and reuses it if the model and texts are unchanged |
+| `semantic_search(query, top_k=5, expand=False, skip_duplicates=True)` | list of dict | Closest articles: `rank`, `index` (row), `score` (cosine), `title`/`category`/`source`/`date` when present, `snippet`. Near-copies of a higher result (> 0.98) are skipped |
+| `find_similar_articles(article_index, top_k=5)` | list of dict | Articles most like row `article_index`, leaving out the article and its copies |
+| `keyword_search(query, top_k=5)` | list of dict | Plain TF-IDF search, for comparison; only finds articles containing the words |
+| `expand_query(query, n_terms=3, method="both")` | str | The query plus related words: `"embedding"` (nearest corpus words, spelling variants skipped), `"wordnet"` (synonyms the articles use) or `"both"`. Added words in `last_expansion` |
+| `cluster_similar_content(n_clusters=8)` | – | TODO (optional) |
+
+## `src.language_models.generator.ContentEnhancer`
+
+| Method | Returns | Description |
+|---|---|---|
+| `ContentEnhancer(entity_mapper=None, search_engine=None, sentiment=None, topics=None, summarizer=None, classifier=None, graph=None)` | – | Every helper is optional; parts that need a missing helper are skipped |
+| `enhance_article(text, title=None, category=None, article_index=None, n_related=3, n_entities=3, use_wikipedia=False)` | dict | `headline`, `summary`, `category`, `tone` (score, category average, share of its category it's more positive than), `related_articles`, `entities` (mentions, articles in the corpus, main category, `often_with` from the graph, optional `wikipedia`), and `notes` – plain-English sentences |
+| `generate_insights(df, graph=None, max_insights=12)` | list of str | Plain-English findings: category mix, overall tone, most negative/positive category, most negative article, most common emotion, date range and tone change, languages, sources, most-mentioned entities (uses whichever columns exist) |
+| `wikipedia_summary(name, sentences=2)` | str or None | First sentences of the Wikipedia page (needs internet) |
+| `detect_information_gaps(df, topic)` | – | TODO (optional) |
+
+## TODO: TopicModeler, LanguageDetector, Translator, CrossLingualAnalyzer, IntentClassifier, QueryProcessor, ResponseGenerator

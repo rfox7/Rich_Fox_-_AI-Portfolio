@@ -27,9 +27,60 @@ def topic_diversity(topic_words) -> float:
     return len(set(all_words)) / len(all_words) if all_words else 0.0
 
 
-def rouge_scores(reference: str, summary: str) -> dict:
-    """TODO: rouge_score.rouge_scorer.RougeScorer(['rouge1','rouge2','rougeL'])."""
-    raise NotImplementedError("TODO: ROUGE")
+ROUGE_TYPES = ("rouge1", "rouge2", "rougeL")
+_rouge_scorer = None
+
+
+def _scorer():
+    global _rouge_scorer
+    if _rouge_scorer is None:
+        from rouge_score import rouge_scorer
+        _rouge_scorer = rouge_scorer.RougeScorer(list(ROUGE_TYPES), use_stemmer=True)
+    return _rouge_scorer
+
+
+def rouge_scores(reference: str, summary: str, detail: bool = False) -> dict:
+    """ROUGE-1, ROUGE-2 and ROUGE-L between a reference summary and a generated one.
+
+    ROUGE counts overlapping words: ROUGE-1 single words, ROUGE-2 word pairs,
+    ROUGE-L the longest shared word sequence. Words are stemmed first, so
+    "rises" matches "rising". Scores run from 0 to 1 (higher = closer).
+
+    Returns:
+        {"rouge1": f1, "rouge2": f1, "rougeL": f1}; with detail=True each value is
+        {"precision", "recall", "f1"} instead.
+    """
+    scores = _scorer().score(str(reference or ""), str(summary or ""))
+    if detail:
+        return {k: {"precision": round(v.precision, 4), "recall": round(v.recall, 4),
+                    "f1": round(v.fmeasure, 4)} for k, v in scores.items()}
+    return {k: round(v.fmeasure, 4) for k, v in scores.items()}
+
+
+def rouge_table(references, systems: dict):
+    """Average ROUGE F1 for several summary methods scored against the same references.
+
+    Args:
+        references: list of reference summaries.
+        systems: {"method name": [summary per reference], ...}
+
+    Returns:
+        DataFrame with one row per method and columns rouge1, rouge2, rougeL,
+        avg_words (average summary length).
+    """
+    import pandas as pd
+
+    references = list(references)
+    rows = []
+    for name, summaries in systems.items():
+        summaries = list(summaries)
+        if len(summaries) != len(references):
+            raise ValueError(f"{name}: {len(summaries)} summaries for {len(references)} references")
+        scores = pd.DataFrame([rouge_scores(r, s) for r, s in zip(references, summaries)])
+        row = scores.mean().round(4).to_dict()
+        row["avg_words"] = round(sum(len(str(s).split()) for s in summaries) / max(len(summaries), 1), 1)
+        rows.append({"method": name, **row})
+    return pd.DataFrame(rows).set_index("method")
 
 
 def intent_accuracy(examples, intent_classifier) -> float:

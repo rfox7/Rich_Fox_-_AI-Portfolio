@@ -5,6 +5,7 @@ The midterm found 50 duplicate articles; removing them keeps the same story
 from landing in both the train and test sets.
 """
 
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -268,6 +269,119 @@ def load_all_datasets(**ccnews_kwargs) -> pd.DataFrame:
     bbc = load_bbc_dataset()
     ccnews = load_ccnews_dataset(**ccnews_kwargs)
     return pd.concat([bbc, ccnews], ignore_index=True)
+
+
+# ---------------------------------------------------------------------------
+# Reference summaries for ROUGE scoring (notebook 04)
+# ---------------------------------------------------------------------------
+_GLUED_SENTENCE = re.compile(r'(?<=[a-z0-9%)])([.!?]["\']?)(?=[A-Z"])')
+
+
+def _read_text(raw: bytes) -> str:
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw.decode("latin-1")
+
+
+def _fix_glued_sentences(text: str) -> str:
+    """The Kaggle summaries join sentences with no space ("profits.The firm");
+    put the space back so sentence splitting and ROUGE work."""
+    return _GLUED_SENTENCE.sub(r"\1 ", text).strip()
+
+
+def _summary_file_key(path: str):
+    """('business', '001.txt', 'articles'|'summaries') for a file in the Kaggle layout, else None."""
+    parts = path.replace("\\", "/").split("/")
+    if len(parts) < 3 or not parts[-1].endswith(".txt"):
+        return None
+    kind = parts[-3].lower()
+    if kind == "news articles":
+        return parts[-2].lower(), parts[-1], "articles"
+    if kind == "summaries":
+        return parts[-2].lower(), parts[-1], "summaries"
+    return None
+
+
+def load_bbc_summary_dataset(path: Path = settings.BBC_SUMMARY_PATH) -> pd.DataFrame:
+    """BBC News Summary (Kaggle): 2,225 BBC articles, each with a reference summary.
+
+    Accepts the zip as downloaded from Kaggle or the unzipped folder. The download
+    has the files twice (two nested copies), so matches are de-duplicated.
+
+    Returns:
+        DataFrame with article_id, category, title, content (the article without
+        its title line) and reference (the summary). The reference summaries are
+        extractive - sentences copied from the article.
+    """
+    import zipfile
+
+    path = Path(path)
+    files = {}
+    if path.is_file() and path.suffix == ".zip":
+        with zipfile.ZipFile(path) as zf:
+            for name in zf.namelist():
+                key = _summary_file_key(name)
+                if key and key not in files:
+                    files[key] = _read_text(zf.read(name))
+    elif path.is_dir():
+        for file in path.rglob("*.txt"):
+            key = _summary_file_key(str(file))
+            if key and key not in files:
+                files[key] = _read_text(file.read_bytes())
+    else:
+        raise FileNotFoundError(
+            f"Can't find {path}. Download the zip from "
+            "https://www.kaggle.com/datasets/pariza/bbc-news-summary and save it as "
+            "data/raw/bbc-news-summary.zip (or unzip it there and pass the folder)."
+        )
+
+    rows = []
+    for (category, name, kind), text in files.items():
+        if kind != "articles" or (category, name, "summaries") not in files:
+            continue
+        lines = [ln.strip() for ln in text.strip().splitlines()]
+        body = " ".join(ln for ln in lines[1:] if ln)
+        rows.append({
+            "article_id": f"{category}_{name[:-4]}",
+            "category": category.capitalize(),
+            "title": lines[0] if lines else "",
+            "content": body,
+            "reference": _fix_glued_sentences(" ".join(files[(category, name, "summaries")].split())),
+        })
+    if not rows:
+        raise ValueError(f"No 'News Articles' / 'Summaries' file pairs found in {path}")
+    df = pd.DataFrame(rows).sort_values("article_id").reset_index(drop=True)
+    logger.info("Loaded %d BBC articles with reference summaries", len(df))
+    return df
+
+
+def load_cnn_dailymail(n_articles: int = 200, seed: int = settings.RANDOM_STATE,
+                       max_words: int = None) -> pd.DataFrame:
+    """A random sample of the CNN/DailyMail **test** split from Hugging Face.
+
+    The reference summaries are the human-written bullet-point highlights.
+    BART-large-CNN was fine-tuned on this dataset's *training* split, so it has a
+    home-field advantage here even though it never saw these test articles.
+
+    Args:
+        max_words: optionally drop articles longer than this (keeps BART fast).
+
+    Returns:
+        DataFrame with article_id, content and reference.
+    """
+    from huggingface_hub import hf_hub_download
+
+    file = hf_hub_download(settings.CNN_DM_REPO, settings.CNN_DM_TEST_FILE, repo_type="dataset",
+                           token=settings.HF_TOKEN or None)
+    df = pd.read_parquet(file).rename(columns={"id": "article_id", "article": "content",
+                                               "highlights": "reference"})
+    if max_words:
+        df = df[df["content"].str.split().str.len() <= max_words]
+    df = df.sample(n=min(n_articles, len(df)), random_state=seed).reset_index(drop=True)
+    df["reference"] = df["reference"].str.replace(r"\s*\n\s*", " ", regex=True).str.strip()
+    logger.info("Loaded %d CNN/DailyMail test articles", len(df))
+    return df[["article_id", "content", "reference"]]
 
 
 class DataValidator:

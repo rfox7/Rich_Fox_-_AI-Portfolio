@@ -17,7 +17,7 @@ NewsBot 2.0 builds on our [midterm NewsBot](../../ITAI2373-NewsBot-Midterm) (95.
 | Module | What it does | Status |
 |---|---|---|
 | **A. Content analysis** | Category with confidence and explanation, tone and emotions over time, unusual news weeks, people/companies/places and how they connect, topics | Classification ✅ (ensemble, multi-label, batch), sentiment over time ✅, emotions ✅, unusual weeks ✅, relationships + knowledge graph ✅, topics TODO |
-| **B. Language understanding** | Article summaries, search by meaning, added context and insights | TODO |
+| **B. Language understanding** | Article summaries, search by meaning, added context and insights | Summaries ✅ (extractive + BART, 3 lengths, headlines, multi-article), ROUGE on 2 reference sets ✅, semantic search ✅, query expansion ✅, article enhancement + insights ✅ (code done; results after notebook 04 is run) |
 | **C. Multilingual** | Detect language, translate, compare coverage across languages | TODO |
 | **D. Conversation** | Ask questions like "Show me positive tech news from this week" | TODO |
 
@@ -66,7 +66,7 @@ In Colab, run the first cell: it clones this repo, installs everything, and asks
 **Google Colab**
 1. Click an **Open in Colab** badge in the Notebooks table above.
 2. Run the first cell. It clones the repo, installs everything, and asks for `BBC News Train.csv` (download it from [Kaggle](https://www.kaggle.com/competitions/learn-ai-bbc/data) first).
-3. **Runtime → Run all.**
+3. **Runtime → Run all.** Notebook 04 also asks for the [BBC News Summary zip](https://www.kaggle.com/datasets/pariza/bbc-news-summary) and needs a **T4 GPU** runtime.
 
 **Locally**
 ```bash
@@ -117,6 +117,18 @@ NewsBot uses two datasets, each for what it does best:
 - French was planned but dropped: Hugging Face has no parquet copy of French CC-News. Italian replaced it.
 - CC-News leans toward sports, finance and general news, which reflects the sites it collected, not real-world news balance.
 
+**Reference summaries (notebook 04 only).** ROUGE needs "correct" summaries to compare against, and neither main dataset has any, so notebook 04 uses two more sets. Each one favors a different method, so using both gives a fair picture:
+
+| | BBC News Summary | CNN/DailyMail (test split) |
+|---|---|---|
+| Source | [Kaggle: pariza/bbc-news-summary](https://www.kaggle.com/datasets/pariza/bbc-news-summary) | [Hugging Face: abisee/cnn_dailymail](https://huggingface.co/datasets/abisee/cnn_dailymail) (3.0.0) |
+| Size used | 2,225 articles (200 scored, 40 per category); all of them for search and enhancement | 200 random test articles of 800 words or fewer |
+| Reference summaries | **Extractive**: sentences copied from the article | **Written by people**: the bullet-point highlights |
+| Favors | Our extractive method | BART, which was fine-tuned on this dataset's training split |
+| Getting it | Download the zip from Kaggle; notebook 04 asks for it (or save it as `data/raw/bbc-news-summary.zip`) | Downloads automatically with `load_cnn_dailymail()` |
+
+BBC News Summary is the same 2004–2005 BBC collection as our classification data, but with real headlines and normal capitalization, so notebook 04 also uses it as the search corpus.
+
 ---
 
 ## Key Results
@@ -131,7 +143,8 @@ NewsBot uses two datasets, each for what it does best:
 | Emotions | Half of news text is **neutral (50.9%)**; joy is the most common emotion (11.2%). **Politics has the most anger, disgust, fear and sadness** and the least joy; Entertainment and Sport have the most joy; Tech is the most neutral (64.6%) |
 | Entities and knowledge graph | From 2,000 English CC-News articles: **5,597 entities**, 21,501 links and **3,210 relationships** in 1,130 articles. Most mentioned: United States (374 articles), Donald Trump (181), India (170), United Kingdom (113), Hillary Clinton (87). Job titles give the most reliable relationships ("president of" 75, "minister of" 55, "director of" 38), e.g. James Comey → director of → FBI. Donald Trump and Hillary Clinton are directly linked in 48 articles (win, beat, lead) |
 | Topic modeling | TODO |
-| Summarization | TODO (ROUGE) |
+| Summarization | Code finished and tested; ROUGE scores for Lead-3, extractive and BART on both reference sets come from running notebook 04 (saved to `data/results/rouge_scores.csv`) |
+| Search and query expansion | Code finished and tested; example searches and the before/after expansion comparison come from running notebook 04 |
 | Multilingual | TODO |
 | Conversation | TODO (intent accuracy) |
 
@@ -165,6 +178,12 @@ Full details: [docs/individual_contributions.md](docs/individual_contributions.m
 - spaCy's small English model sometimes gets the entity type wrong (it labelled Twitter, Instagram and Tamil Nadu as people, and a lone surname as an organization), and relationships are only found between named entities.
 - Repeated website text can look like news: "Kamala Harris Congress" appears as a person in 89 articles, most likely page menu text. First names on their own ("Hillary") and misspellings ("Jon Bel Edwards") stay as separate entities.
 
+- BART (`bart-large-cnn`) reads only the first 1,024 tokens (~750 words), so the end of a long article is left out of its summary. It can also state things the article doesn't say, which is a known risk of summaries written in the model's own words.
+- ROUGE only counts shared words. A good summary in different words scores low, and each reference set favors one method (see Datasets).
+- Generated headlines are just very short BART summaries. The model was never trained to write headlines.
+- Search, query expansion and enhancement only work on English. The embedding model (MiniLM) is English-only, and Wikipedia background describes entities as they are today, not when the article was written.
+- Entity background counts articles that mention a name anywhere, so a common surname ("Johnson") also counts other people with that name.
+
 TODO: limitations of the remaining modules, future improvements.
 
 ---
@@ -173,5 +192,6 @@ TODO: limitations of the remaining modules, future improvements.
 
 - Midterm NewsBot (Sanchez & Fox, October 2026) and the ITAI 2373 starter materials
 - Datasets: BBC News Classification (Kaggle); Multilingual CC-News (intfloat/multilingual_cc_news on Hugging Face, built from Common Crawl news)
-- Models and libraries: scikit-learn, NLTK (VADER sentiment), spaCy `en_core_web_sm`, Hugging Face `j-hartmann/emotion-english-distilroberta-base`, networkx, pandas, matplotlib
+- Reference summaries: BBC News Summary (Kaggle, pariza); CNN/DailyMail 3.0.0 (abisee/cnn_dailymail on Hugging Face)
+- Models and libraries: scikit-learn, NLTK (VADER sentiment, WordNet), spaCy `en_core_web_sm`, Hugging Face `j-hartmann/emotion-english-distilroberta-base`, `facebook/bart-large-cnn`, `sentence-transformers/all-MiniLM-L6-v2`, rouge-score, Wikipedia REST API, networkx, pandas, matplotlib
 - AI assistants (Claude) were used, as the course allows, to set up the project structure, move midterm code into modules, write and test several of the new features, and help debug. The full list is in [docs/individual_contributions.md](docs/individual_contributions.md). All results come from running the code.

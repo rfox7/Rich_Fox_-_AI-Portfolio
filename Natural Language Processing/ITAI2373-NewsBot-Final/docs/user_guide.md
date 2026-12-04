@@ -11,7 +11,12 @@
 - **Name the emotions** in the news: anger, disgust, fear, joy, sadness and surprise.
 - **Find unusual weeks,** when the news was much more negative or positive than normal, and show the headlines that caused it.
 - **Find the people, companies and places in the news** and how they're connected ("Microsoft acquired LinkedIn"; "Tim Cook is CEO of Apple").
-- *(TODO)* Find the main topics, write short summaries, search by meaning, read Spanish, German and Italian news, and answer questions in plain English.
+- **Write short summaries** of an article (brief, balanced or detailed), a headline, or one summary of many articles.
+- **Search by meaning.** "People losing their jobs" also finds articles about layoffs and job cuts that never use those exact words.
+- **Add related words to a search,** so "economy" also finds articles about inflation and growth.
+- **Add context to an article:** related stories, background on the people and organizations in it, and whether its tone is unusual for its subject.
+- **Sum up a pile of articles** in a few plain-English findings.
+- *(TODO)* Find the main topics, read Spanish, German and Italian news, and answer questions in plain English.
 
 ## Getting started
 
@@ -19,8 +24,10 @@
 2. Click the orange **Open in Colab** button next to a notebook. Each notebook covers one part of NewsBot:
    - **01** – the news data we use
    - **02** – subjects, mood, emotions, unusual weeks, people and connections
-   - **03–07** – *(TODO)* topics, summaries and search, other languages, asking questions, the full system
-3. For notebook 02, switch to a GPU first: **Runtime → Change runtime type → T4 GPU**. It's free and makes the emotion step much faster.
+   - **04** – summaries, search by meaning, related words, added context
+   - **03, 05–07** – *(TODO)* topics, other languages, asking questions, the full system
+3. For notebooks 02 and 04, switch to a GPU first: **Runtime → Change runtime type → T4 GPU**. It's free and makes the AI models much faster.
+   - Notebook 04 also asks for the **BBC News Summary** zip. Download it from [Kaggle](https://www.kaggle.com/datasets/pariza/bbc-news-summary) (Download button, top right) and choose it when asked.
 4. Run the first cell. When it asks, choose the file **BBC News Train.csv** from your computer (download it from [Kaggle](https://www.kaggle.com/competitions/learn-ai-bbc/data) first).
 5. Click **Runtime → Run all.** The first run takes a few minutes while it downloads the news and the models.
 
@@ -53,6 +60,20 @@
 - The **network chart** shows connections: bigger circles appear in more articles, colors show the type (person, organization, place), and dark lines are relationships NewsBot found.
 - **Connections** show the shortest chain between two names, e.g. Tim Cook → Donald Trump ("met with").
 
+### Summaries
+- **Extractive** summaries copy the article's most important sentences word for word.
+- **BART** summaries are written by an AI model in its own words. They read better but can occasionally get a detail wrong, so check anything important against the article.
+- **ROUGE scores** (0 to 1) show how many words a summary shares with a summary a person picked or wrote. Higher is closer. They count words, not quality.
+
+### Search
+- **Score** (0 to 1) is how close an article's meaning is to your search. Above about 0.5 is a strong match.
+- **Keyword search** only finds articles that use your exact words. **Semantic search** finds articles about the same idea.
+- **Expanded search** adds related words for you; the notebook shows which ones it added.
+
+### Added context
+- **Tone vs. its subject:** e.g. "more negative than 91% of Politics articles."
+- **Background** on each key name: how many other articles mention it, mostly in which subject, and a short Wikipedia description. Wikipedia describes them *today*, which may differ from when the article was written.
+
 ## Asking questions
 
 TODO (notebook 06):
@@ -60,7 +81,7 @@ TODO (notebook 06):
 | Try asking | What you get |
 |---|---|
 | "Show me positive tech news" | TODO |
-| "Summarize politics articles" | TODO |
+| "Summarize politics articles" | TODO (will use the summaries from notebook 04) |
 | "Compare coverage of Apple and Google" | TODO |
 
 ## FAQ
@@ -77,6 +98,12 @@ News is mostly factual reporting. That's normal and expected.
 **Does a link in the network chart mean two people know each other?**
 No. It only means they appeared in the same article. Check the relationship and its sentence for what was actually said.
 
+**Why is a summary missing the end of a long article?**
+BART can read about 750 words at a time, so the rest of a long article is cut off. News puts the key facts first, so usually little is lost.
+
+**Why does the notebook use two extra datasets for summaries?**
+To score a summary, you need a "correct" one to compare against, and our main datasets don't have any. One set's correct summaries are copied sentences, which favors copying; the other's are written by people, which favors BART. Using both is fairer.
+
 **Which languages are supported?**
 English, Spanish, German and Italian news is loaded. French was planned but isn't available in the data source we use.
 
@@ -89,6 +116,9 @@ English, Spanish, German and Italian news is loaded. French was planned but isn'
 | Error about a missing feature that should exist (e.g. `has no attribute 'score_articles'`) | Colab is using an old copy of the code. Use **Runtime → Disconnect and delete runtime** and run again from the top. |
 | **"Can't find BBC News Train.csv"** | Run the first cell again and choose the file when it asks. |
 | A warning about **unauthenticated requests to the HF Hub** | Harmless. It only means downloads aren't logged in to Hugging Face. |
+| **"Can't find …bbc-news-summary.zip"** (notebook 04) | Run the cell again and choose the zip you downloaded from Kaggle. |
+| Notebook 04 says it's **using extractive summaries instead** | BART didn't load, usually because there's no GPU or not enough memory. Switch to a T4 GPU, then **Runtime → Restart session** and run again. |
+| **"CUDA out of memory"** | Lower `SUMMARIZER_BATCH_SIZE` in `config/settings.py` (e.g. to 4), restart the session and run again. |
 
 ## Video demonstrations
 

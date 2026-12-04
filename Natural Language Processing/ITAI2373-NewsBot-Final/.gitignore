@@ -10,8 +10,8 @@ venv/
 .env
 config/api_keys.txt
 
-# Data: Kaggle rules don't allow sharing the BBC CSV; large files stay local
-data/raw/*.csv
+# Data: Kaggle rules don't allow sharing the BBC files (CSV, summary zip); large files stay local
+data/raw/*
 data/processed/*
 data/models/*
 data/results/*

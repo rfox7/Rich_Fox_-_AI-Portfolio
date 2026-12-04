@@ -3,37 +3,329 @@ Content enhancement and insight generation - NEW for the final project.
 
 Course modules: 10-11. Guidance notebook class: ContentEnhancer.
 Requirement: "Content Enhancement: Add contextual information and insights".
+
+enhance_article()  - one article plus context: related articles, background on its
+                     key people/organizations/places, and how its tone compares
+                     with other articles in the same category.
+generate_insights() - plain-English findings across many articles.
 """
 
+import re
+
+import pandas as pd
+
+from config import settings
 from src.utils.logger import get_logger
 
 logger = get_logger(__name__)
 
+WIKIPEDIA_SUMMARY_URL = "https://en.wikipedia.org/api/rest_v1/page/summary/{}"
+_USER_AGENT = "NewsBot2.0 student project (HCC ITAI 2373)"
+
+
+def _pct(x: float) -> str:
+    return f"{x:.0%}"
+
+
+def _tone_word(score: float) -> str:
+    if score >= settings.SENTIMENT_POSITIVE_THRESHOLD:
+        return "positive"
+    if score <= settings.SENTIMENT_NEGATIVE_THRESHOLD:
+        return "negative"
+    return "neutral"
+
 
 class ContentEnhancer:
-    """Adds context to an article and pulls insights out of a group of articles."""
+    """Adds context to an article and pulls insights out of a group of articles.
 
-    def __init__(self, entity_mapper=None, search_engine=None, sentiment=None, topics=None):
+    All helpers are optional - each part of the output is skipped if the tool it
+    needs wasn't given:
+        entity_mapper  - EntityRelationshipMapper (key entities)
+        search_engine  - SemanticSearchEngine with encode_documents() already run
+                         (related articles, and the corpus used for background/tone)
+        sentiment      - SentimentEvolutionTracker (tone)
+        summarizer     - IntelligentSummarizer (headline + short summary)
+        classifier     - AdvancedNewsClassifier (category when none is given)
+        graph          - knowledge graph from build_knowledge_graph (who an entity
+                         usually appears with)
+    """
+
+    def __init__(self, entity_mapper=None, search_engine=None, sentiment=None, topics=None,
+                 summarizer=None, classifier=None, graph=None):
         self.entity_mapper = entity_mapper
         self.search_engine = search_engine
         self.sentiment = sentiment
         self.topics = topics
+        self.summarizer = summarizer
+        self.classifier = classifier
+        self.graph = graph
+        self._scored_corpus = None  # corpus with a compound tone column, made once
 
-    def enhance_article(self, text: str) -> dict:
-        """TODO: Return the article plus extra context, for example:
-            - background on key entities (e.g. Wikipedia summary via the `wikipedia` package)
-            - 3 related articles from the semantic search engine
-            - how this article's tone compares with others in its category
+    # ------------------------------------------------------------------
+    # Helpers
+    # ------------------------------------------------------------------
+    def _corpus(self):
+        """(DataFrame, texts) of the search engine's articles, or (None, None)."""
+        se = self.search_engine
+        if se is None or se.documents is None:
+            return None, None
+        return se.documents, se.texts
+
+    def _corpus_with_tone(self):
+        docs, texts = self._corpus()
+        if docs is None or self.sentiment is None:
+            return None
+        if self._scored_corpus is None:
+            if "compound" in docs.columns:
+                self._scored_corpus = docs
+            else:
+                logger.info("Scoring the tone of %d corpus articles (once)...", len(docs))
+                tmp = docs.assign(_text=texts)
+                title_col = "title" if "title" in docs.columns else "_text"
+                self._scored_corpus = self.sentiment.score_articles(
+                    tmp, title_col=title_col, content_col="_text").drop(columns="_text")
+        return self._scored_corpus
+
+    @staticmethod
+    def wikipedia_summary(name: str, sentences: int = 2, timeout: float = 5.0):
+        """First sentences of the entity's Wikipedia page, or None (no page, a
+        disambiguation page, or no internet). Note this is today's Wikipedia, so
+        it can describe things that happened after the article was written."""
+        try:
+            import requests
+            resp = requests.get(WIKIPEDIA_SUMMARY_URL.format(name.replace(" ", "_")),
+                                headers={"User-Agent": _USER_AGENT}, timeout=timeout)
+            if resp.status_code != 200:
+                return None
+            data = resp.json()
+            if data.get("type") == "disambiguation" or not data.get("extract"):
+                return None
+            from src.language_models.summarizer import split_sentences
+            return " ".join(split_sentences(data["extract"])[:sentences])
+        except Exception:  # noqa: BLE001 - offline, timeout, bad JSON
+            return None
+
+    def _corpus_background(self, name: str) -> dict:
+        """How often the corpus mentions an entity and in which categories."""
+        docs, texts = self._corpus()
+        if docs is None:
+            return {}
+        pattern = re.compile(r"\b" + re.escape(name) + r"\b", re.IGNORECASE)
+        hits = [i for i, t in enumerate(texts) if pattern.search(t)]
+        info = {"corpus_articles": len(hits)}
+        if hits and "category" in docs.columns:
+            shares = docs.iloc[hits]["category"].value_counts(normalize=True)
+            info["main_category"] = shares.index[0]
+            info["main_category_share"] = round(float(shares.iloc[0]), 2)
+        return info
+
+    def _graph_neighbours(self, name: str, n: int = 3) -> list:
+        if self.graph is None:
+            return []
+        from src.analysis.ner_extractor import EntityRelationshipMapper
+        try:
+            node = EntityRelationshipMapper._resolve_name(self.graph, name)
+        except ValueError:
+            return []
+        nbrs = sorted(self.graph[node].items(), key=lambda kv: kv[1].get("weight", 0), reverse=True)
+        return [other for other, _ in nbrs[:n]]
+
+    # ------------------------------------------------------------------
+    # One article
+    # ------------------------------------------------------------------
+    def enhance_article(self, text: str, title: str = None, category: str = None,
+                        article_index: int = None, n_related: int = 3, n_entities: int = 3,
+                        use_wikipedia: bool = False) -> dict:
+        """The article plus extra context.
+
+        Args:
+            text: the article.
+            title: its headline, if it has one.
+            category: its category; if missing, taken from the corpus row
+                (article_index) or predicted with the classifier.
+            article_index: the article's row in the search engine's corpus, if it is
+                one of them (so it isn't returned as its own related article).
+            use_wikipedia: also fetch a 2-sentence Wikipedia summary per entity
+                (needs internet).
+
+        Returns:
+            dict with headline/summary, category, tone, related_articles, entities
+            (each with background) and notes - plain-English sentences.
         """
-        raise NotImplementedError("TODO: article enhancement")
+        out = {"title": title, "category": category, "notes": []}
+        notes = out["notes"]
+        docs, _ = self._corpus()
 
-    def generate_insights(self, df) -> list:
-        """TODO: Plain-English findings across many articles, e.g.
-            "Politics coverage was 47% negative", "Top entity this week: ...",
-            "Topic 'elections' grew 30% from last month".
-        The midterm NewsBotIntelligenceSystem.generate_insights is a starting point for
-        single-article insights (now in src/newsbot_system.py)."""
-        raise NotImplementedError("TODO: collection insights")
+        # Category
+        if out["category"] is None and article_index is not None and docs is not None \
+                and "category" in docs.columns:
+            out["category"] = docs.iloc[article_index]["category"]
+        if out["category"] is None and self.classifier is not None:
+            pred = self.classifier.predict_with_confidence(title or "", text)
+            out["category"] = pred["category"]
+            notes.append(f"Predicted category: {pred['category']} ({pred['confidence']:.0%} confident).")
+
+        # Headline + summary
+        if self.summarizer is not None:
+            out["headline"] = self.summarizer.generate_headline(text)
+            out["summary"] = self.summarizer.summarize_article(text, "brief")
+
+        # Tone vs. its category
+        if self.sentiment is not None:
+            tone = self.sentiment.analyze_article_sentiment(text)
+            out["tone"] = {"compound": tone["compound"], "label": tone["sentiment_label"]}
+            corpus = self._corpus_with_tone()
+            if corpus is not None and out["category"] is not None and "category" in corpus.columns:
+                same = corpus.loc[corpus["category"] == out["category"], "compound"]
+                if article_index is not None:
+                    same = same.drop(index=article_index, errors="ignore")
+                if len(same):
+                    share_below = float((same < tone["compound"]).mean())
+                    out["tone"].update({"category_average": round(float(same.mean()), 4),
+                                        "more_positive_than": round(share_below, 2)})
+                    if share_below >= 0.5:
+                        notes.append(f"Tone is {tone['sentiment_label']} ({tone['compound']:+.2f}), "
+                                     f"more positive than {_pct(share_below)} of "
+                                     f"{out['category']} articles (average {same.mean():+.2f}).")
+                    else:
+                        notes.append(f"Tone is {tone['sentiment_label']} ({tone['compound']:+.2f}), "
+                                     f"more negative than {_pct(1 - share_below)} of "
+                                     f"{out['category']} articles (average {same.mean():+.2f}).")
+
+        # Related articles
+        if self.search_engine is not None and self.search_engine.doc_embeddings is not None:
+            if article_index is not None:
+                related = self.search_engine.find_similar_articles(article_index, top_k=n_related)
+            else:
+                related = [r for r in self.search_engine.semantic_search(text, top_k=n_related + 1)
+                           if r["score"] < settings.DUPLICATE_SIMILARITY][:n_related]
+            out["related_articles"] = related
+            if related:
+                notes.append("Related coverage: " + "; ".join(
+                    f"\"{r.get('title', r['snippet'][:60])}\" ({r['score']:.2f})" for r in related))
+
+        # Key entities + background
+        if self.entity_mapper is not None:
+            ents = [e for e in self.entity_mapper.extract_entities(text)
+                    if e["label"] in settings.KEY_ENTITY_LABELS]
+            counts = {}
+            labels = {}
+            for e in ents:
+                name = self.entity_mapper.canonical_name(e["text"])
+                if not name:
+                    continue
+                counts[name] = counts.get(name, 0) + 1
+                labels.setdefault(name, e["label"])
+            entities = []
+            for name, n in sorted(counts.items(), key=lambda kv: -kv[1])[:n_entities]:
+                info = {"name": name, "label": labels[name], "mentions": n,
+                        **self._corpus_background(name)}
+                nbrs = self._graph_neighbours(name)
+                if nbrs:
+                    info["often_with"] = nbrs
+                if use_wikipedia:
+                    info["wikipedia"] = self.wikipedia_summary(name)
+                entities.append(info)
+                line = f"{name} ({labels[name]}) is mentioned {n} time{'s' if n > 1 else ''}"
+                if info.get("corpus_articles"):
+                    line += f"; it appears in {info['corpus_articles']} articles overall"
+                    if "main_category" in info:
+                        line += f", mostly {info['main_category']} ({_pct(info['main_category_share'])})"
+                if nbrs:
+                    line += f", usually alongside {', '.join(nbrs)}"
+                notes.append(line + ".")
+            out["entities"] = entities
+        return out
+
+    # ------------------------------------------------------------------
+    # Many articles
+    # ------------------------------------------------------------------
+    def generate_insights(self, df: pd.DataFrame, graph=None, max_insights: int = 12) -> list:
+        """Plain-English findings across a set of articles.
+
+        Uses whichever columns exist: category, compound/sentiment_label (scored
+        here if missing and a sentiment tracker was given), title, date, source,
+        language, dominant_non_neutral (emotions). Pass a knowledge graph for the
+        most-mentioned entities.
+        """
+        if df is None or len(df) == 0:
+            return ["No articles to analyze."]
+        df = df.copy()
+        insights = []
+        n = len(df)
+        has_cat = "category" in df.columns and df["category"].notna().any()
+
+        if has_cat:
+            shares = df["category"].value_counts(normalize=True)
+            insights.append(f"{n:,} articles across {len(shares)} categories; the biggest is "
+                            f"{shares.index[0]} ({_pct(shares.iloc[0])}) and the smallest "
+                            f"{shares.index[-1]} ({_pct(shares.iloc[-1])}).")
+        else:
+            insights.append(f"{n:,} articles.")
+
+        if "compound" not in df.columns and self.sentiment is not None and "content" in df.columns:
+            title_col = "title" if "title" in df.columns else "content"
+            df = self.sentiment.score_articles(df, title_col=title_col, content_col="content")
+        if "compound" in df.columns:
+            if "sentiment_label" not in df.columns:
+                df["sentiment_label"] = df["compound"].apply(_tone_word)
+            mix = df["sentiment_label"].value_counts(normalize=True)
+            insights.append(f"Overall tone is {_tone_word(df['compound'].mean())} "
+                            f"(average {df['compound'].mean():+.2f}): {_pct(mix.get('positive', 0))} positive, "
+                            f"{_pct(mix.get('neutral', 0))} neutral, {_pct(mix.get('negative', 0))} negative.")
+            if has_cat:
+                by_cat = df.groupby("category").agg(
+                    tone=("compound", "mean"),
+                    negative=("sentiment_label", lambda s: (s == "negative").mean()))
+                low, high = by_cat["tone"].idxmin(), by_cat["tone"].idxmax()
+                insights.append(f"{low} coverage was the most negative: {_pct(by_cat.loc[low, 'negative'])} "
+                                f"of its articles scored negative (average {by_cat.loc[low, 'tone']:+.2f}).")
+                insights.append(f"{high} coverage was the most positive (average "
+                                f"{by_cat.loc[high, 'tone']:+.2f}; only {_pct(by_cat.loc[high, 'negative'])} negative).")
+            if "title" in df.columns:
+                worst = df.loc[df["compound"].idxmin()]
+                insights.append(f"Most negative article: \"{worst['title']}\" ({worst['compound']:+.2f}).")
+
+        if "dominant_non_neutral" in df.columns and df["dominant_non_neutral"].notna().any():
+            emo = df["dominant_non_neutral"].value_counts(normalize=True)
+            line = f"Apart from neutral, the most common emotion is {emo.index[0]} ({_pct(emo.iloc[0])} of articles)"
+            if has_cat:
+                top = df.groupby("category")["dominant_non_neutral"].agg(
+                    lambda s: s.value_counts().index[0] if s.notna().any() else None).dropna()
+                odd = top[top != emo.index[0]]
+                if len(odd):
+                    line += "; exceptions: " + ", ".join(f"{c} leans {e}" for c, e in odd.items())
+            insights.append(line + ".")
+
+        if "date" in df.columns:
+            dates = pd.to_datetime(df["date"], errors="coerce", utc=True).dt.tz_localize(None)
+            if dates.notna().sum() >= 10:
+                month = dates.dt.to_period("M")
+                counts = month.value_counts()
+                insights.append(f"Articles run from {dates.min():%b %Y} to {dates.max():%b %Y}; "
+                                f"the busiest month was {counts.index[0].strftime('%b %Y')} "
+                                f"({counts.iloc[0]:,} articles).")
+                if "compound" in df.columns and month.nunique() >= 2:
+                    monthly = df.assign(_m=month).groupby("_m")["compound"].mean().sort_index()
+                    first, last = monthly.iloc[0], monthly.iloc[-1]
+                    direction = "rose" if last > first else "fell"
+                    insights.append(f"Average tone {direction} from {first:+.2f} in "
+                                    f"{monthly.index[0].strftime('%b %Y')} to {last:+.2f} in "
+                                    f"{monthly.index[-1].strftime('%b %Y')}.")
+
+        for col, what in (("language", "languages"), ("source", "sources")):
+            if col in df.columns and df[col].nunique() > 1:
+                vc = df[col].value_counts(normalize=True)
+                insights.append(f"{df[col].nunique()} {what}; the largest is {vc.index[0]} ({_pct(vc.iloc[0])}).")
+
+        graph = graph if graph is not None else self.graph
+        if graph is not None and graph.number_of_nodes():
+            from src.analysis.ner_extractor import EntityRelationshipMapper
+            top = EntityRelationshipMapper.top_entities(graph, n=3)
+            insights.append("Most-mentioned entities: " + ", ".join(
+                f"{r.entity} ({r.articles} articles)" for r in top.itertuples()) + ".")
+
+        return insights[:max_insights]
 
     def detect_information_gaps(self, df, topic: str) -> list:
         """TODO (optional): Which sources/languages/entities are missing from coverage."""

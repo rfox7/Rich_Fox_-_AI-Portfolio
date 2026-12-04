@@ -1,0 +1,190 @@
+# NewsBot 2.0 – Project Handoff (for an AI assistant)
+
+> **How to use this file:** paste it (or upload it) at the start of a chat with an AI assistant (Gemini, ChatGPT, Claude...). It describes the project, what's done, how it was built, and what's left, so the assistant can continue the work.
+>
+> **Snapshot date:** December 4, 2026. Code on GitHub may be newer – always check the repo before trusting a detail here.
+
+---
+
+## Instructions for the AI assistant
+
+You are helping **Sergio Sanchez** (teammate of Richard "Rich" Fox) finish a college final project: **NewsBot Intelligence System 2.0** for **ITAI 2373 (Natural Language Processing)** at Houston City College.
+
+- **Due: Thursday, December 11, 2026, 11:59 PM (Central).** Worth 200 points + up to 50 bonus.
+- Code runs in **Google Colab** from the GitHub repo. Python, scikit-learn, NLTK, spaCy, Hugging Face transformers, networkx, pandas, matplotlib.
+- **Keep the existing structure and style.** New code goes into the existing class/method stubs in `src/`, which currently `raise NotImplementedError("TODO: ...")`. Each stub's docstring has hints.
+- **For every finished task, also update:** a test in `tests/`, the matching notebook section, `README.md` (results + limitations), `docs/technical_documentation.md`, `docs/api_reference.md`, and the AI-assistance list in `docs/individual_contributions.md`.
+- **Write in plain, everyday language** in docs and notebook write-ups (Rich's preference) – keep the substance, skip academic phrasing.
+- **Academic integrity:** the course requires documenting AI help. Record what the AI wrote in `docs/individual_contributions.md`. The students must be able to explain the code.
+- Test with real data where possible, and report real numbers only – never invent results.
+- Settings live in `config/settings.py` – don't hard-code values in modules.
+
+---
+
+## Repository and how to run
+
+- **GitHub:** https://github.com/rfox7/Rich_Fox_-_AI-Portfolio (public)
+- **Project folder in the repo:** `Natural Language Processing/ITAI2373-NewsBot-Final/`
+- **Rich's local copy:** `C:\Rich_Fox_-_AI-Portfolio\Natural Language Processing\ITAI2373-NewsBot-Final`
+- **Project plan (task tracker):** Google Sheets "NewsBot 2.0 Final Project Plan" (link in the README). Statuses: Not started / In progress / Done; "Completed by" column = Rich / Sergio / Both. Team members pick their own tasks.
+
+### Running in Colab
+1. Open a notebook with its **Open in Colab** badge (README → Notebooks table).
+2. Runtime: **CPU** for notebooks 01 and 03; **T4 GPU** for 02 (emotion model), 04 (BART, embeddings), 05 (translation).
+3. Run the first (setup) cell: it clones the repo to `/content/repo`, installs `requirements.txt`, downloads spaCy `en_core_web_sm`, `chdir`s into the project folder, and asks the user to upload `BBC News Train.csv` (not in the repo – Kaggle rules). Notebook 04 also asks for the BBC News Summary zip.
+4. **Runtime → Run all.**
+
+### Things that have caused trouble before
+- **Colab runs old code after a push** (e.g. `AttributeError: ... has no attribute 'score_articles'`, or `unexpected keyword argument`). The setup cell only clones if `/content/repo` doesn't exist. Fix: **Runtime → Disconnect and delete runtime**, or `!git -C /content/repo pull` then **Runtime → Restart session**.
+- **"Failed to fetch" pop-up** in Colab: browser/network issue (ad blockers, extensions), not the code. Usually harmless.
+- **Running locally** (VS Code/Jupyter): install into the kernel with `%pip install -r ../requirements.txt`, then `import sys; !{sys.executable} -m spacy download en_core_web_sm`, then restart the kernel.
+- **"Unauthenticated requests to the HF Hub" warning:** harmless; the team chose not to set an HF token.
+- **Transformers v5 (what Colab installs) removed `pipeline("summarization")` and `pipeline("translation")`.** Load seq2seq models with `AutoTokenizer` + `AutoModelForSeq2SeqLM` and call `model.generate()` – see `src/language_models/summarizer.py`. **This matters for the MarianMT translator in Module C.**
+- **Tests:** `!python -m pytest -q` (Colab) or `pytest`. Currently **54 passed, 2 skipped** (the 2 skipped are topic-modeling tests to switch on when that module is done).
+
+---
+
+## Project requirements (from the instructions PDF)
+
+### Required deliverables (each team member uploads ALL of them to Canvas)
+| Deliverable | File name (use your own name) |
+|---|---|
+| GitHub repo link | portfolio repo, `ITAI2373-NewsBot-Final/` folder |
+| Technical documentation PDF | `FP_TechnicalDoc_[SubmitterName]_[GroupName]_ITAI2373.pdf` |
+| Executive summary PDF | `FP_ExecutiveSummary_[SubmitterName]_[GroupName]_ITAI2373.pdf` |
+| Presentation (pick one) | `FP_Presentation_[SubmitterName]_[GroupName]_ITAI2373.pptx` or `FP_VideoPresentation_[SubmitterName]_[GroupName]_ITAI2373.mp4` |
+| Reflective journal (team-written, each uploads) | `FP_ReflectiveJournal_[SubmitterName]_[GroupName]_ITAI2373.pdf` |
+
+### Grading (200 points)
+- **GitHub repo (50):** folder structure, README, requirements, docstrings, error handling, tests, `docs/individual_contributions.md`
+- **NLP features (75):** Topic modeling 20 · Language models 20 · Multilingual 20 · Conversational interface 15
+- **Documentation (40):** Technical 15 (architecture, API reference, install, config) · User 15 (user guide, tutorials, FAQ, demo videos) · Business 10 (executive summary, ROI, use cases, competitor comparison)
+- **Presentation (35):** 15 min, live demo with real data, technical deep dive, business impact, Q&A; 15–20 slides with speaker notes (or 10–15 min video with both members)
+- **Bonus:** web app frontend (+30), advanced research extension (+20, e.g. fine-tuned BERT, bias detection)
+
+### Required modules
+- **A. Content analysis:** enhanced classification, topic modeling (LDA, topics over time, interactive chart, clustering), sentiment over time, entity relationships
+- **B. Language understanding:** summarization, semantic search with embeddings, content enhancement, query expansion
+- **C. Multilingual:** language detection with confidence, translation, cross-lingual comparison, cultural context
+- **D. Conversational:** intent classification, natural-language queries, context across turns, response generation
+
+---
+
+## Code layout
+
+```
+ITAI2373-NewsBot-Final/
+├── config/settings.py            all settings (paths, models, thresholds, aliases)
+├── src/
+│   ├── newsbot_system.py         NewsBot2System – runs every finished module; skips unfinished ones
+│   ├── data_processing/          data_validator.py (BBC + CC-News loaders), text_preprocessor.py, feature_extractor.py
+│   ├── analysis/                 classifier.py, sentiment_analyzer.py, ner_extractor.py, topic_modeler.py (TODO)
+│   ├── language_models/          summarizer.py, embeddings.py, generator.py        (done; clustering/gaps optional TODO)
+│   ├── multilingual/             language_detector.py, translator.py, cross_lingual_analyzer.py (all TODO)
+│   ├── conversation/             intent_classifier.py, query_processor.py, response_generator.py (all TODO)
+│   └── utils/                    logger.py, visualization.py, evaluation.py, export.py
+├── notebooks/                    01_Data_Exploration … 07_System_Integration (setup cell + sections + Analysis cell)
+├── tests/                        conftest.py, test_preprocessing.py, test_classification.py, test_ner.py,
+│                                 test_topic_modeling.py, test_integration.py, test_language_models.py
+├── data/raw (BBC CSV, git-ignored) · data/processed (CC-News cache, git-ignored) · data/models · data/results
+├── docs/                         technical_documentation.md, user_guide.md, api_reference.md,
+│                                 deployment_guide.md, deployment_instructions.md, individual_contributions.md
+└── reports/                      final PDFs go here
+```
+
+---
+
+## Data
+
+| | BBC News (midterm) | Multilingual CC-News (new) |
+|---|---|---|
+| Source | Kaggle "learn-ai-bbc", `BBC News Train.csv` | Hugging Face `intfloat/multilingual_cc_news`, read from its parquet copy (`refs/convert/parquet`) |
+| Size | 1,440 articles after removing 50 duplicates | ~2,000 each: English, Spanish, German, Italian |
+| Labels | Business 335, Entertainment 263, Politics 266, Sport 342, Tech 234 | none |
+| Dates / case | none / all lowercase | dates / normal capitalization |
+| Use | train the classifier | everything over time, entities, languages |
+
+- **Loader:** `load_ccnews_dataset()` scans each language's dates, keeps the **16 months all four languages share (June 2015 – March 2017)**, takes **125 articles per language per month**, and caches per language in `data/processed/`. Standard columns: `article_id, title, content, category, date, source, language`.
+- **French was dropped** (no parquet copy on Hugging Face); Italian replaced it.
+- **Known data issues:** some CC-News dates are wrong (auto-extracted); one site can dominate a week (all of March 2017's English articles fall in one week, mostly automotiveworld.com); the longest unbroken run of months is Jan 2016 – Jan 2017.
+- **Reference summaries (notebook 04 only):** BBC News Summary (Kaggle `pariza/bbc-news-summary`, zip saved as `data/raw/bbc-news-summary.zip`; 2,225 BBC articles with real headlines and *extractive* reference summaries – also the search corpus) and a 200-article sample of the CNN/DailyMail 3.0.0 **test** split (`abisee/cnn_dailymail`, human-written highlights; BART-large-CNN was fine-tuned on its training split). Loaders: `load_bbc_summary_dataset()`, `load_cnn_dailymail()`.
+- Notebook 01's Analysis text still says 7,942 articles from the first sample; a later loader fix tops up short months, so the true count is likely ~8,000. **Re-run notebook 01 and update the numbers in its Analysis cell and the README Datasets section.**
+
+---
+
+## What's done (Module A in notebook 02; Module B in notebook 04)
+
+### Classifier – `src/analysis/classifier.py` (`AdvancedNewsClassifier`)
+- TF-IDF (3,000 features, 1–2 grams) + VADER sentiment + length features.
+- Models: Naive Bayes, Logistic Regression, linear SVM, and a **soft-voting ensemble** of the three. **Best model picked by 5-fold cross-validation.**
+- Methods: `train`, `predict_with_confidence` (category, confidence, alternatives, `needs_review` if < 0.70), `predict_batch`, `predict_multi_label(cutoff=0.3)`, `explain_prediction` (LR weights × TF-IDF), `evaluation_report`, `save`/`load`.
+- **Results:** ensemble 95.1% test / **97.1% ± 0.6 CV**; SVM 95.1% / 96.6%; NB 93.1% / 96.4%; LR 93.8% / 95.7%. Sport 68/68, Tech weakest 42/47. Multi-label: 7 of 288 test articles get 2 labels at 0.3.
+- **On English CC-News:** average confidence 53.8% (vs 83.8% on BBC); 77.7% flagged for review – many stories don't fit BBC's 5 categories.
+
+### Sentiment – `src/analysis/sentiment_analyzer.py` (`SentimentEvolutionTracker`)
+- `analyze_sentiment` (VADER whole text – used by the classifier, unchanged).
+- `analyze_article_sentiment`: **average of sentence scores** (whole-article VADER pushed 73% of BBC articles past ±0.9).
+- `score_articles`, `track_sentiment_over_time(freq "D"/"W"/"M", group_col, min_articles)`.
+- **Unusual weeks:** `detect_sentiment_anomalies` (z-score ≥ 2) + `anomaly_headlines`. 4 of 62 weeks flagged: Sept 19 2016 (NY/NJ bombings, Uri attack – real), Feb 15 2016 (Ankara bombing – partly real, one site + a mis-dated article), Jan 16 2017 (probably chance), Mar 13 2017 (data side effect).
+- **Emotions:** `analyze_emotions` / `score_emotions` with Hugging Face `j-hartmann/emotion-english-distilroberta-base`, title + first 5 sentences, averaged; returns 7 emotion scores + `dominant_emotion` + `dominant_non_neutral`. Results: 50.9% neutral; joy most common (11.2%); Politics has the most anger/disgust/fear/sadness.
+- Results: average tone +0.10; Politics the only negative category (−0.025).
+- **English only** (VADER and the emotion model are English).
+
+### Entities and knowledge graph – `src/analysis/ner_extractor.py` (`EntityRelationshipMapper`)
+- spaCy `en_core_web_sm`. `extract_entities`, `extract_entities_batch`.
+- `extract_relationships`: rule-based from the dependency parse – subject–verb–object, passive "by", prepositions ("meet with"), xcomp ("agreed to buy"), lists, job titles ("Tim Cook, chief executive of Apple"; "Apple CEO Tim Cook").
+- `build_knowledge_graph(texts, article_ids, sources)` (networkx): nodes = entities (`label`, `articles`); edges = same article (`weight`, `article_ids`) + `relations`; each article links its top 10 entities; drops entities in < 2 articles. Name cleanup: `ENTITY_ALIASES` (US/U.S./America → United States, etc.), drops photo credits/links, ignores a site's own name on its own pages, merges a lone surname into the dominant full name (3× rule).
+- `find_entity_connections` (shortest path, case-insensitive/partial names, suggestions on typos), `top_entities`.
+- Charts: `plot_knowledge_graph` in `src/utils/visualization.py`.
+- Results: 5,597 entities, 21,501 links, 3,210 relationships; top: United States 374, Donald Trump 181, India 170. Remaining noise: "Kamala Harris Congress" (89, likely menu text), Twitter/Instagram/Tamil Nadu labelled PERSON.
+
+### Module B – Language models (notebook 04) – code done Dec 4, 2026; **notebook not yet run**
+- `summarizer.py` (`IntelligentSummarizer`): `summarize_extractive` (sum of TF-IDF word weights per sentence, top n in original order), `summarize_article` / `summarize_many` (BART via `AutoModelForSeq2SeqLM.generate`, brief 20–60 / balanced 40–120 / detailed 80–200 new tokens, input cut to 1,024 tokens, 4 beams; falls back to extractive 1/3/5 sentences), `summarize_multiple_articles` (brief per article, then summary of summaries; `focus_topic`), `generate_headline`, `last_method`.
+- `utils/evaluation.py`: `rouge_scores` (ROUGE-1/2/L F1, stemmed), `rouge_table` (average per method). Notebook compares **Lead-3, extractive and BART** on 200 BBC (40/category) and 200 CNN/DM articles → `data/results/rouge_scores.csv`.
+- `embeddings.py` (`SemanticSearchEngine`): `encode_documents` (MiniLM, normalized, cached to `data/processed/embeddings_<name>.npz` with a fingerprint), `semantic_search` (skips near-copies > 0.98), `find_similar_articles`, `keyword_search` (TF-IDF baseline), `expand_query` (nearest corpus words in embedding space + WordNet synonyms the corpus uses; spelling variants skipped; `last_expansion`).
+- `generator.py` (`ContentEnhancer`): `enhance_article` (headline + brief summary, tone vs. its category, 3 related articles, key entities with corpus counts / main category / graph neighbours / optional Wikipedia REST summary, plain-English `notes`), `generate_insights` (category mix, tone, most negative/positive category, worst article, emotions, dates and tone change, languages, sources, top entities).
+- **Next step:** Rich runs notebook 04 on a T4 GPU, then the Analysis cell, README Key Results and technical doc section 8 get the real numbers.
+
+### Other finished pieces
+- `src/newsbot_system.py` `NewsBot2System.analyze_article` (classification, sentiment, entities; other sections fill in once modules exist).
+- Notebook 01 (data exploration + analysis), notebook 02 (all of the above, with a full Analysis cell).
+- Docs written and current: README, technical documentation, user guide, API reference, deployment guide.
+
+---
+
+## What's left (stubs in the code + project plan rows)
+
+### Module A – Topic modeling (`src/analysis/topic_modeler.py`, notebook 03) – 20 pts
+- `fit_transform` (LDA on `CountVectorizer(max_df=0.9, min_df=5)`; NMF on TF-IDF), `get_topic_words`, `get_article_topics`, `find_optimal_topics` (gensim coherence c_v; `utils/evaluation.topic_coherence`), `track_topic_trends` (needs dates → CC-News), `cluster_articles`, `visualize_topics` (pyLDAvis or plotly), `plot_topic_trends` in visualization.py.
+- Tips: validate on BBC first (topics should resemble the 5 categories); run CC-News **one language at a time** (the preprocessor only removes English stopwords); compare LDA vs NMF. Remove the two `@pytest.mark.skip` lines in `tests/test_topic_modeling.py`.
+- (Rich has the code plan for `fit_transform`/`get_topic_words` from an earlier session but hadn't applied it.)
+
+### Module B – remaining
+- Run notebook 04 and write its Analysis cell from the real outputs. Optional: `cluster_similar_content` (KMeans on embeddings), `detect_information_gaps`.
+
+### Module C – Multilingual (`src/multilingual/`, notebook 05, GPU) – 20 pts
+- `language_detector.py`: langdetect with confidence (`DetectorFactory.seed = 0`).
+- `translator.py`: Helsinki-NLP MarianMT – **load with `AutoModelForSeq2SeqLM`, not `pipeline("translation")` (removed in Transformers v5)** (`opus-mt-es-en`, `opus-mt-de-en`, `opus-mt-it-en`), chunk long text, back-translation quality check.
+- `cross_lingual_analyzer.py`: compare languages (counts, sentiment on translations, entities, topics), cultural context.
+- Once translation works, sentiment/emotions/entities can be run on the Spanish/German/Italian articles.
+
+### Module D – Conversation (`src/conversation/`, notebook 06) – 15 pts
+- `intent_classifier.py`: intents search/summarize/analyze/compare/explain/help (TF-IDF + LR on ~20 examples each; report accuracy), entity/parameter extraction from questions.
+- `query_processor.py`: full loop with `ConversationContext` for follow-ups, multi-part questions.
+- `response_generator.py`: templates per intent.
+
+### Integration and wrap-up
+- `newsbot_system.py`: wire in finished modules, `batch_analysis`, `generate_insights_report`; `utils/export.export_markdown_report`.
+- Notebook 07: end-to-end demo; run all notebooks in a fresh Colab.
+- Timing/performance numbers; more unit tests.
+- **Docs:** finish TODOs in README/technical doc/user guide; **executive summary** (business value, ROI, use cases, competitor comparison); demo videos; **reflective journal** (~3 pages); **slides** (15–20 with speaker notes, each member's part marked); individual contributions.
+- **Optional bonus:** web app (the midterm had a Gradio app), research extension.
+
+---
+
+## Conventions to keep
+
+- Notebooks: first cell = setup (don't change except to improve); each section has a markdown intro in plain language, code cells, and the notebook ends with a `## Analysis` markdown cell written from real outputs.
+- New features expose small, documented methods; heavy models load lazily on first use; English-only tools log a warning if non-English rows are passed.
+- Tests use small built-in examples and stand-ins (e.g. a fake emotion model) so they run fast without downloads; spaCy tests skip if the model isn't installed.
+- Report limitations honestly in the Analysis cells, README and technical doc.
