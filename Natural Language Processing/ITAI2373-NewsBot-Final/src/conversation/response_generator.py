@@ -171,7 +171,7 @@ class ResponseGenerator:
             line = (f"- {s['label']}: {s['count']:,} articles, average tone {_tone(s['avg_tone'])}, "
                     f"{_pct(s['positive'])} positive / {_pct(s['negative'])} negative")
             if s.get("top"):
-                line += f". Top: \"{s['top']['title']}\""
+                line += f". Example: \"{s['top']['title']}\""
             lines.append(line)
         with_data = [s for s in sides if s.get("count")]
         if len(with_data) >= 2:

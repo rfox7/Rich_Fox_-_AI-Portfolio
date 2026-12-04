@@ -119,9 +119,13 @@ def test_comparison_words_are_not_filters(clf):
 
 
 def test_known_names_match_lowercase():
-    c = IntentClassifier(nlp=False, known_names=["Apple", "Google", "US"])
+    c = IntentClassifier(nlp=False, known_names=["Apple", "Google", "US", "Tech", "WHO"])
     assert c.extract_query_entities("compare apple and google")["names"] == ["Apple", "Google"]
     assert "names" not in c.extract_query_entities("tell us about it")   # 2-letter names skipped
+    # names that are also question words (seen in the first notebook 06 run)
+    assert "names" not in c.extract_query_entities("show me positive tech news")
+    assert c.extract_query_entities("who is connected to apple")["names"] == ["Apple"]
+    assert c.extract_query_entities("news about the WHO")["names"] == ["WHO"]
 
 
 @needs_spacy
@@ -135,6 +139,16 @@ def test_spacy_names(clf):
 # ---------------------------------------------------------------------------
 # Processing, follow-ups, multi-part
 # ---------------------------------------------------------------------------
+def test_nothing_after_today(articles, clf):
+    future = pd.concat([articles, pd.DataFrame([{
+        "title": "Car show press release", "content": "Tech cars.", "predicted_category": "Tech",
+        "date": END + pd.Timedelta(days=60), "source": "x.com", "compound": 0.9}])])
+    bot = QueryProcessor(articles=future, intent_classifier=clf, reference_date=END)
+    bot.process_query("show me tech news")
+    r = bot.last_results[0]["results"]
+    assert r["count"] == 5 and all(a["date"] <= "2016-12-31" for a in r["articles"])
+
+
 def test_split_multi_part(qp):
     assert qp.split_multi_part("Summarize tech news and compare it with business") == \
         ["Summarize tech news", "compare it with business"]

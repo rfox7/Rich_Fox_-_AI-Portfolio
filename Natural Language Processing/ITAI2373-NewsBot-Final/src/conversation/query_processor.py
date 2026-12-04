@@ -322,6 +322,9 @@ class QueryProcessor:
         df = self.articles
         mask = pd.Series(True, index=df.index)
         notes = {}
+        if self.reference_date is not None:
+            # nothing after "today" - those articles haven't been written yet
+            mask &= ~(df["_date"] > self.reference_date.normalize() + pd.Timedelta(days=1))
         cats = entities.get("categories") if use_lists else None
         if cats:
             mask &= df["_category"].isin(cats)

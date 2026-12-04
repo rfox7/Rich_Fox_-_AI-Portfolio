@@ -213,9 +213,18 @@ class IntentClassifier:
                 if name and name.lower() not in [n.lower() for n in names]:
                     names.append(name)
         q = query.lower()
+        from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
         for low, proper in sorted(self.known_names.items(), key=lambda kv: -len(kv[0])):
-            if re.search(r"\b" + re.escape(low) + r"\b", q) \
-                    and not any(low in n.lower() for n in names):
+            # Skip names that are also ordinary question words ("Tech", "WHO" in "who is...")
+            if any(n.lower() == low for n in names):
+                continue
+            if proper.isupper():   # acronyms must match exactly: "WHO" but not "who"
+                found = re.search(r"\b" + re.escape(proper) + r"\b", query)
+            elif low in filler or low in ENGLISH_STOP_WORDS:
+                continue
+            else:
+                found = re.search(r"\b" + re.escape(low) + r"\b", q)
+            if found and not any(low in n.lower() for n in names):
                 names.append(proper)
         # keep them in the order they appear in the question
         return sorted(names, key=lambda n: q.find(n.lower()) if n.lower() in q else len(q))
