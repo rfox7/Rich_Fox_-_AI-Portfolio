@@ -117,6 +117,10 @@ TRANSLATION_MODEL_PATTERN = "Helsinki-NLP/opus-mt-{src}-{tgt}"
 # ---------------------------------------------------------------------------
 SUPPORTED_INTENTS = ["search", "summarize", "analyze", "compare", "explain", "help"]
 MAX_SEARCH_RESULTS = 5
+INTENT_MIN_CONFIDENCE = 0.40   # below this, keyword rules decide the intent instead of the model
+TOPIC_MIN_SIMILARITY = 0.30    # an article "matches" a topic when its embedding similarity is at least this
+SUMMARY_MAX_ARTICLES = 5       # how many of the best-matching articles a "summarize" answer reads
+RECENT_DAYS = 30               # what "latest" / "recent" means
 
 # ---------------------------------------------------------------------------
 # API keys (read from environment variables - never commit real keys)

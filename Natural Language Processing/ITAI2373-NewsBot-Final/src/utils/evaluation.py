@@ -83,7 +83,27 @@ def rouge_table(references, systems: dict):
     return pd.DataFrame(rows).set_index("method")
 
 
-def intent_accuracy(examples, intent_classifier) -> float:
-    """TODO: Share of labelled example queries whose intent is predicted correctly.
-    examples = [("show me tech news", "search"), ...]"""
-    raise NotImplementedError("TODO: intent accuracy")
+def intent_accuracy(examples, intent_classifier, return_details: bool = False):
+    """Share of labelled example questions whose intent is predicted correctly.
+
+    Args:
+        examples: [("show me tech news", "search"), ...] - use questions the
+            classifier was NOT trained on (see intent_examples.TEST_EXAMPLES).
+        intent_classifier: an IntentClassifier (anything with classify_intent()).
+        return_details: also return a DataFrame with one row per question
+            (question, expected, predicted, confidence, method, correct).
+
+    Returns:
+        accuracy (0..1), or (accuracy, details) with return_details=True.
+    """
+    import pandas as pd
+
+    rows = []
+    for question, expected in examples:
+        result = intent_classifier.classify_intent(question)
+        rows.append({"question": question, "expected": expected, "predicted": result["intent"],
+                     "confidence": round(float(result.get("confidence", 0)), 3),
+                     "method": result.get("method", ""), "correct": result["intent"] == expected})
+    details = pd.DataFrame(rows)
+    accuracy = float(details["correct"].mean()) if len(details) else 0.0
+    return (accuracy, details) if return_details else accuracy

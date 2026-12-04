@@ -16,7 +16,8 @@
 - **Add related words to a search,** so "economy" also finds articles about inflation and growth.
 - **Add context to an article:** related stories, background on the people and organizations in it, and whether its tone is unusual for its subject.
 - **Sum up a pile of articles** in a few plain-English findings.
-- *(TODO)* Find the main topics, read Spanish, German and Italian news, and answer questions in plain English.
+- **Answer questions in plain English,** follow-ups included: ask "Show me positive tech news from this week", then "What about last month?".
+- *(TODO)* Find the main topics and read Spanish, German and Italian news.
 
 ## Getting started
 
@@ -25,7 +26,8 @@
    - **01** – the news data we use
    - **02** – subjects, mood, emotions, unusual weeks, people and connections
    - **04** – summaries, search by meaning, related words, added context
-   - **03, 05–07** – *(TODO)* topics, other languages, asking questions, the full system
+   - **06** – asking NewsBot questions
+   - **03, 05, 07** – *(TODO)* topics, other languages, the full system
 3. For notebooks 02 and 04, switch to a GPU first: **Runtime → Change runtime type → T4 GPU**. It's free and makes the AI models much faster.
    - Notebook 04 also asks for the **BBC News Summary** zip. Download it from [Kaggle](https://www.kaggle.com/datasets/pariza/bbc-news-summary) (Download button, top right) and choose it when asked.
 4. Run the first cell. When it asks, choose the file **BBC News Train.csv** from your computer (download it from [Kaggle](https://www.kaggle.com/competitions/learn-ai-bbc/data) first).
@@ -76,13 +78,25 @@
 
 ## Asking questions
 
-TODO (notebook 06):
+Notebook 06 lets you ask NewsBot about 2,000 English news articles from 2015–2017.
 
 | Try asking | What you get |
 |---|---|
-| "Show me positive tech news" | TODO |
-| "Summarize politics articles" | TODO (will use the summaries from notebook 04) |
-| "Compare coverage of Apple and Google" | TODO |
+| "Show me positive tech news from this week" | How many matching articles there are, and the top 5 |
+| "Summarize politics articles from last month" | A short summary of the 5 best-matching articles |
+| "How has the tone of business news changed?" | Average tone, % positive/negative, month by month |
+| "Compare coverage of Apple and Google" | Article counts and tone side by side |
+| "Who is connected to Microsoft?" | How often it appears, the tone, and who it's mentioned with |
+| "Find articles about climate change" | Articles about the topic, even if they use different words |
+| "help" | Example questions |
+
+**Follow-ups:** after a question, you can say "What about last month?", "Only the negative ones" or "Now summarize them". NewsBot keeps the rest of your last question.
+
+**Two questions at once:** "Summarize tech news and compare it with business".
+
+**Time periods** (today, this week, last month, this year, "in November 2016") count back from **31 December 2016**, because the news is from 2015–2017.
+
+If nothing matches, NewsBot says so and suggests what to change, e.g. a longer time period.
 
 ## FAQ
 
@@ -97,6 +111,12 @@ News is mostly factual reporting. That's normal and expected.
 
 **Does a link in the network chart mean two people know each other?**
 No. It only means they appeared in the same article. Check the relationship and its sentence for what was actually said.
+
+**Why did NewsBot misunderstand my question?**
+It learned what people mean from 120 example questions and gets about 9 out of 10 new questions right. Using words like "show", "summarize", "compare", "tone" or "who is" helps. The notebook shows what it understood for each question.
+
+**Why does "tech news" include an article that isn't about tech?**
+The 2015–2017 articles have no subjects, so NewsBot guesses them with the BBC classifier, and it's unsure about many of them.
 
 **Why is a summary missing the end of a long article?**
 BART can read about 750 words at a time, so the rest of a long article is cut off. News puts the key facts first, so usually little is lost.

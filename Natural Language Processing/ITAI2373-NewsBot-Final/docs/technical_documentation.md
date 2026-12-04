@@ -16,7 +16,8 @@ NewsBot 2.0 is a news analysis system built in Python. It reads news articles an
 - **how they feel** (positive/negative tone and emotions, and how that changes week to week)
 - **who and what is in them** (people, organizations, places) and **how those are connected**
 - **short summaries and headlines**, **search by meaning**, related words for searches, and **added context** for an article (related stories, background on key names, how its tone compares)
-- *(TODO)* the main topics, other languages, and a chat-style question interface
+- **answers to questions in plain English** ("Show me positive tech news from this week"), with follow-ups and two-part questions
+- *(TODO)* the main topics and other languages
 
 It grows out of our midterm NewsBot, which classified BBC News articles with 95.1% accuracy.
 
@@ -40,7 +41,7 @@ It grows out of our midterm NewsBot, which classified BBC News articles with 95.
             └──────────────┬──────────────┘
                            ▼
  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐
- │ language_models  │  │ multilingual     │  │ conversation     │   (TODO)
+ │ language_models  │  │ multilingual     │  │ conversation     │
  │ summaries, search│  │ detect, translate│  │ intents, queries │
  └────────┬─────────┘  └────────┬─────────┘  └────────┬─────────┘
           └─────────────────────┼─────────────────────┘
@@ -70,7 +71,7 @@ It grows out of our midterm NewsBot, which classified BBC News articles with 95.
 | Enhancement and insights | `src/language_models/generator.py` | 10–11 | Related articles, entity background, tone vs. category; plain-English findings across many articles | ✅ |
 | ROUGE | `src/utils/evaluation.py` | 10 | ROUGE-1/2/L per summary and averaged per method | ✅ |
 | Multilingual | `src/multilingual/` | 11 | Language detection, translation, comparison | TODO |
-| Conversation | `src/conversation/` | 12 | Questions in plain English | TODO |
+| Conversation | `src/conversation/` | 12 | Intent classifier, question details, follow-ups, two-part questions, reply templates | ✅ |
 | Charts | `src/utils/visualization.py` | – | Confusion matrix, tone timeline (unusual weeks circled), knowledge graph (sizes scaled to the largest entity; unlinked entities listed underneath) | ✅ (topic chart TODO) |
 
 ---
@@ -136,6 +137,11 @@ The Kaggle zip holds every file twice (two nested copies), so the loader keeps o
 | **Entity names in enhancement: drop titles, match a lone first/last name to the article's full name, look up only multi-word person names on Wikipedia, and keep a Wikipedia summary only if it's close in meaning to the article (≥ 0.25)** | First run: "Fox" (Liam Fox) got the Wikipedia page for the animal, and "Sandra" and "Mrs Howard" were counted apart from "Sandra Howard". |
 | **Headline = first complete sentence of a short BART summary** | First run: cutting BART at 20 tokens left headlines unfinished ("…contraction in"). |
 | **Reset BART's built-in max_length/min_length** | Lengths are set with max_new_tokens/min_new_tokens; the model's own 142/56 settings made Transformers print a warning on every call. |
+| **Intent = TF-IDF + Logistic Regression on 20 example questions per intent, keyword rules when confidence < 0.40** | Fast, explainable, no download. Keyword rules rescue questions the model is unsure about. Accuracy is measured on 48 separate test questions written with different wording, so it isn't inflated by testing on training questions. |
+| **Details from keyword lists + spaCy for names** (plus the knowledge graph's names for lowercase questions) | Categories, tone words and time periods are a short, known list; names are open-ended, so spaCy finds them. "More positive than" and "how negative" are treated as measurements, not filters. |
+| **Follow-up = starts like one ("what about", "only", "now") or refers back ("them", "it") without a new subject** | A new detail replaces the old one of the same kind; everything else carries over, so "What about last month?" keeps Tech + positive and only changes the period. |
+| **Split two-part questions only where the next word starts a new request** | "Summarize tech news and compare it with business" splits; "Compare Apple and Google" doesn't. "It" in the second part refers to the first part's subject. |
+| **"Today" = a fixed date inside the data** (31 Dec 2016 in notebook 06) | The news is historical. March 2017, the real end of the data, is mostly one website's press releases. |
 | **Tone compared within the same category** | Politics is more negative than Sport overall, so "more negative than 80% of Politics articles" means more than comparing with all news. |
 
 ---
@@ -170,6 +176,7 @@ All settings are in `config/settings.py`. The ones most likely to be changed:
 | `QUERY_EXPANSION_VOCAB_SIZE`, `DUPLICATE_SIMILARITY` | 5000, 0.98 | Words considered for query expansion; above this similarity two articles count as copies |
 | `BBC_SUMMARY_PATH`, `CNN_DM_REPO`, `CNN_DM_TEST_FILE` | `data/raw/bbc-news-summary.zip`, `abisee/cnn_dailymail`, `3.0.0/test-…parquet` | Reference-summary data |
 | `TRANSLATION_MODEL_PATTERN` | Helsinki-NLP | Translation models (TODO) |
+| `INTENT_MIN_CONFIDENCE`, `TOPIC_MIN_SIMILARITY`, `SUMMARY_MAX_ARTICLES`, `RECENT_DAYS` | 0.40, 0.30, 5, 30 | Conversation: when keyword rules decide the intent; how close an article must be to a question's topic; articles read for a summary answer; what "recent" means |
 | `NEWS_API_KEY`, `HF_TOKEN`, `NEWSBOT_LOG_LEVEL` | read from environment variables | Never stored in the repo |
 
 ---
@@ -280,15 +287,28 @@ Many CC-News stories (lifestyle, crime, local news) don't fit BBC's 5 categories
 - Remaining error: "Mrs Howard" (Sandra) was merged into Michael Howard.
 - **Insights:** on BBC, Politics is the most negative category (33% negative). On English CC-News (2,000 articles, 21 months, 158 sources), the most negative month is January 2017, matching notebook 02.
 
-TODO: results for topics, summaries (ROUGE), multilingual and conversation (intent accuracy).
+### Conversation (notebook 06)
+
+| Intent | Accuracy on 8 unseen test questions |
+|---|---|
+| compare, explain | 100% |
+| search, summarize, help | 87.5% |
+| analyze | 75% |
+| **All 48** | **89.6%** (model alone 87.5%; keyword fallback +2.1 points) |
+
+- 5-fold cross-validation on the 120 training questions is **55%**. The training questions are deliberately all different, so holding some out leaves the model with nothing similar to learn from. With so few examples, accuracy depends heavily on wording.
+- Misses: "news mentioning Microsoft please" (no search word the model knows), "summarize articles about Google" (pulled toward search by "articles about"), "what share of tech stories are positive" and "mood of this week's articles" (analyze phrased without "tone"/"sentiment"), "show me how this works" ("show me" usually means search).
+- Example conversation results: added after notebook 06 is run.
+
+TODO: results for topics and multilingual.
 
 ---
 
 ## 9. Testing
 
 - `pytest` from the project folder (in Colab: `!python -m pytest -q`).
-- **59 tests pass, 2 skipped** (the skipped tests switch on when topic modeling is built).
-- Tests cover data loading and cleaning, the CC-News loader, the classifier (ensemble, multi-label, batch), sentiment over time, unusual weeks, emotions (with a stand-in model so no download is needed), relationships, the knowledge graph and connections, and the full `NewsBot2System`. `tests/test_language_models.py` (26 tests) covers summaries and the BART fallback, ROUGE, the BBC News Summary loader, embeddings and their saved copy, semantic and keyword search, similar articles, query expansion, enhancement and insights – using small stand-in models, so BART and MiniLM aren't downloaded.
+- **80 tests pass, 2 skipped** (the skipped tests switch on when topic modeling is built).
+- Tests cover data loading and cleaning, the CC-News loader, the classifier (ensemble, multi-label, batch), sentiment over time, unusual weeks, emotions (with a stand-in model so no download is needed), relationships, the knowledge graph and connections, and the full `NewsBot2System`. `tests/test_language_models.py` (26 tests) covers summaries and the BART fallback, ROUGE, the BBC News Summary loader, embeddings and their saved copy, semantic and keyword search, similar articles, query expansion, enhancement and insights – using small stand-in models, so BART and MiniLM aren't downloaded. `tests/test_conversation.py` (21 tests) covers intents and their accuracy, question details, follow-ups, two-part questions, every action, empty results and errors.
 
 ---
 
@@ -321,5 +341,11 @@ TODO: results for topics, summaries (ROUGE), multilingual and conversation (inte
 - Entity background counts every article that contains the name, so a shared surname also counts other people.
 - Name clean-up can merge two people with the same surname when spaCy finds only one full name ("Mrs Howard" → Michael Howard); keeping female titles would avoid this.
 - WordNet synonyms are often the wrong sense; query expansion gains on top of semantic search are small.
+
+**Conversation**
+- Intent model trained on 120 questions; unusual wording can be misread.
+- CC-News categories are predicted by the BBC classifier and are often uncertain.
+- "This week" is relative to a fixed date in historical data; narrow questions on a 2,000-article sample often return nothing (with a suggestion).
+- Follow-ups look back only one question and understand simple references only. Names must be spelled as in the articles.
 
 TODO: limitations of the remaining modules.

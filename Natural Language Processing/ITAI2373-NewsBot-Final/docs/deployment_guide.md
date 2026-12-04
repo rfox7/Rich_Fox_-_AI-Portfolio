@@ -19,7 +19,8 @@
    | 03 Topic Modeling | CPU |
    | 04 Language Models | **T4 GPU** (BART summaries, embeddings) |
    | 05 Multilingual | **T4 GPU** |
-   | 06–07 | TODO |
+   | 06 Conversational Interface | **T4 GPU** (summaries, search vectors) |
+   | 07 | TODO |
 
 3. Run the first cell. It clones the repo, installs `requirements.txt`, downloads the spaCy English model, and asks you to choose `BBC News Train.csv` from your computer.
 4. **Runtime → Run all.**
@@ -71,7 +72,7 @@ Never put a real key in a notebook or any file in the repo.
 pytest
 ```
 
-Expected: **59 passed, 2 skipped**. In Colab: `!python -m pytest -q` after the setup cell.
+Expected: **80 passed, 2 skipped**. In Colab: `!python -m pytest -q` after the setup cell.
 
 ## 7. Web app (bonus)
 

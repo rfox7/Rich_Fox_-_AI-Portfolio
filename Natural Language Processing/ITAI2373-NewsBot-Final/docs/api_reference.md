@@ -101,7 +101,8 @@
 | `export_json(results, name="analysis")` | str | Saves results to `data/results/<name>_<timestamp>.json`; returns the path |
 | `rouge_scores(reference, summary, detail=False)` | dict | ROUGE-1/2/L F1 (stemmed). With `detail=True`, precision, recall and F1 for each |
 | `rouge_table(references, systems)` | DataFrame | Average ROUGE per method; `systems = {"name": [summaries...]}`; adds `avg_words` |
-| `topic_coherence`, `intent_accuracy`, `export_markdown_report` | – | TODO |
+| `intent_accuracy(examples, intent_classifier, return_details=False)` | float (or float, DataFrame) | Share of `(question, intent)` pairs predicted correctly; details = question, expected, predicted, confidence, method, correct |
+| `topic_coherence`, `export_markdown_report` | – | TODO |
 
 ## `src.language_models.summarizer.IntelligentSummarizer`
 
@@ -140,4 +141,41 @@
 | `wikipedia_summary(name, sentences=2)` | str or None | First sentences of the Wikipedia page (needs internet) |
 | `detect_information_gaps(df, topic)` | – | TODO (optional) |
 
-## TODO: TopicModeler, LanguageDetector, Translator, CrossLingualAnalyzer, IntentClassifier, QueryProcessor, ResponseGenerator
+## `src.conversation.intent_classifier.IntentClassifier`
+
+| Method | Returns | Description |
+|---|---|---|
+| `IntentClassifier(keywords=None, examples=None, nlp=None, known_names=None)` | – | `examples` default `intent_examples.TRAIN_EXAMPLES` (20 per intent); `nlp` a spaCy pipeline (loaded on first use; `False` = no spaCy); `known_names` recognised in lowercase |
+| `train(examples=None)` | self | TF-IDF (1–2 word phrases) + Logistic Regression |
+| `classify_intent(query)` | dict | `intent`, `confidence`, `method` ("model", "keywords" when confidence < `INTENT_MIN_CONFIDENCE`), `scores` per intent. Empty question → help |
+| `keyword_intent(query)` | str or None | Keyword-rule intent |
+| `extract_query_entities(query)` | dict | Any of: `category`/`categories`, `sentiment`/`sentiments`, `timeframe`/`timeframes` (today, yesterday, week, last_week, month, last_month, year, last_year, recent, "2016-11", "2016"), `names`, `topic`, `sort` (most_negative / most_positive) |
+| `set_known_names(names)` | – | Names to match case-insensitively (e.g. knowledge-graph nodes) |
+
+`intent_examples.TRAIN_EXAMPLES` / `TEST_EXAMPLES`: 120 training and 48 separate test questions.
+
+## `src.conversation.query_processor`
+
+| Method | Returns | Description |
+|---|---|---|
+| `QueryProcessor(newsbot_system=None, articles=None, search_engine=None, summarizer=None, sentiment=None, graph=None, entity_mapper=None, reference_date=None, intent_classifier=None)` | – | `articles`: DataFrame (title, content; date, source, category or predicted_category used when present; tone scored if missing). `search_engine` must be encoded on the same articles in the same order. `reference_date` = "today" (default newest article) |
+| `process_query(query)` | str | Splits, classifies, fills follow-up details, runs the action, remembers the turn, returns the reply. Two-part answers are numbered. Details per part in `last_results` |
+| `split_multi_part(query)` | list | Splits at "and" / "then" / ";" only when the next word starts a new request |
+| `select(entities)` | (DataFrame, dict) | Articles matching the details, best first (topic by meaning when a search engine is given, else keywords) |
+| `time_range(timeframe)` | (start, end, label) | Dates for a timeframe, counted back from `reference_date` |
+| `set_articles(articles, reference_date=None)` | self | Load or replace the article collection |
+
+Actions: **search** (count + top 5), **summarize** (summary of the 5 best matches), **analyze** (average tone, % positive/neutral/negative, by month or week, most positive/negative article), **compare** (2–4 categories, names, time periods or tones side by side; all categories if none named), **explain** (articles mentioning a name, main category, tone, knowledge-graph neighbours and relations, connection between two names), **help**.
+
+`ConversationContext(max_turns=10)`: `add_turn(query, intent, entities, results)`, `reset()`, `history`, `last_entities`, `last_intent`.
+
+## `src.conversation.response_generator.ResponseGenerator`
+
+| Method | Returns | Description |
+|---|---|---|
+| `generate_response(results, intent, entities)` | str | One template per action; says when nothing was found and suggests what to change |
+| `help_message()` | str | Example questions |
+
+`describe(entities, results=None)`: "positive Tech articles mentioning Apple this week (…)".
+
+## TODO: TopicModeler, LanguageDetector, Translator, CrossLingualAnalyzer

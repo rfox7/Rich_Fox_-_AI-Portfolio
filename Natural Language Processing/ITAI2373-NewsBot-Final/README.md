@@ -19,7 +19,7 @@ NewsBot 2.0 builds on our [midterm NewsBot](../../ITAI2373-NewsBot-Midterm) (95.
 | **A. Content analysis** | Category with confidence and explanation, tone and emotions over time, unusual news weeks, people/companies/places and how they connect, topics | Classification ✅ (ensemble, multi-label, batch), sentiment over time ✅, emotions ✅, unusual weeks ✅, relationships + knowledge graph ✅, topics TODO |
 | **B. Language understanding** | Article summaries, search by meaning, added context and insights | Summaries ✅ (extractive + BART, 3 lengths, headlines, multi-article), ROUGE on 2 reference sets ✅, semantic search ✅, query expansion ✅, article enhancement + insights ✅ |
 | **C. Multilingual** | Detect language, translate, compare coverage across languages | TODO |
-| **D. Conversation** | Ask questions like "Show me positive tech news from this week" | TODO |
+| **D. Conversation** | Ask questions like "Show me positive tech news from this week" | Intent classifier ✅ (6 intents), question details ✅ (category, tone, time period, names, topic), follow-ups ✅, two-part questions ✅, reply templates ✅ |
 
 ---
 
@@ -148,7 +148,7 @@ BBC News Summary is the same 2004–2005 BBC collection as our classification da
 | Query expansion | Related words come from the articles' own vocabulary (film → movie, cinema, screenplay; election → voting, voters, ballot). After fixing the first version (duplicate words, wrong-sense WordNet synonyms), expansion never lowered results and helped a little (e.g. internet keyword search: share of top 10 in the right category 0.8 → 0.9). The gains are small because semantic search already understands related words |
 | Article enhancement and insights | Related articles, tone vs. category (e.g. an iPod launch story is more positive than 94% of Tech articles) and correct Wikipedia background (Liam Fox, Michael Howard). Insights on English CC-News found the same low month as notebook 02 (January 2017) |
 | Multilingual | TODO |
-| Conversation | TODO (intent accuracy) |
+| Conversation | **Intent accuracy 89.6%** (43 of 48) on test questions the model never saw (TF-IDF + Logistic Regression on 120 example questions; 87.5% from the model alone, the rest from keyword rules when it's unsure). Compare and explain 100%, analyze weakest (75%). Cross-validation on the training questions is only 55%, so the score depends a lot on how questions are worded. Example conversation in notebook 06 |
 
 ---
 
@@ -189,6 +189,11 @@ Full details: [docs/individual_contributions.md](docs/individual_contributions.m
 - Entity background counts articles that mention a name anywhere, so a common surname ("Johnson") also counts other people with that name.
 - Name clean-up can merge two people who share a surname: "Mrs Howard" (Sandra) was counted under Michael Howard. spaCy labels products such as "iPod Photo" as organizations.
 - WordNet synonyms are often the wrong sense (film → "shoot"), so query expansion uses the articles' own words by default.
+
+- The intent model learned from only 120 example questions. Unusual wording ("what share of tech stories are positive") can land on the wrong intent.
+- Categories for CC-News come from the BBC classifier, which is unsure about most of them (notebook 02), so "tech news" can include articles that aren't really tech.
+- The news is historical, so "this week" means a week inside the data (notebook 06 treats 31 Dec 2016 as "today"). With ~2,000 articles over 21 months, narrow questions ("positive tech news from yesterday") often find nothing.
+- Follow-ups only look back one question, and only understand simple references ("what about...", "them", "it").
 
 TODO: limitations of the remaining modules, future improvements.
 
