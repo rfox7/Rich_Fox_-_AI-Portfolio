@@ -145,7 +145,8 @@ BBC News Summary is the same 2004–2005 BBC collection as our classification da
 | Topic modeling | TODO |
 | Summarization (ROUGE-1 / 2 / L, 200 articles each) | **Each method wins on its home ground.** BBC News Summary (copied-sentence references): **extractive 0.49 / 0.38 / 0.36**, Lead-3 0.44 / 0.36 / 0.35, BART 0.34 / 0.25 / 0.26. CNN/DailyMail (human-written): **BART 0.45 / 0.22 / 0.32**, Lead-3 0.40 / 0.18 / 0.25, extractive 0.31 / 0.11 / 0.19. BART's CNN/DM scores match the published ones (44.2 / 21.3 for R-1 / R-2). BART takes ~1 s per article on a T4 GPU |
 | Semantic search | 2,225 BBC articles encoded in 19 s. "Athletes failing drug tests" and "video game consoles" find 5/5 relevant stories; "people losing their jobs" finds job-loss stories that keyword search misses (keyword search returns a tennis match and phone recycling). All 5 articles most like an iPod story are about Apple or portable music |
-| Query expansion, enhancement | Changed after the first run (duplicate words, a wrong Wikipedia match); results after the second run of notebook 04 |
+| Query expansion | Related words come from the articles' own vocabulary (film → movie, cinema, screenplay; election → voting, voters, ballot). After fixing the first version (duplicate words, wrong-sense WordNet synonyms), expansion never lowered results and helped a little (e.g. internet keyword search: share of top 10 in the right category 0.8 → 0.9). The gains are small because semantic search already understands related words |
+| Article enhancement and insights | Related articles, tone vs. category (e.g. an iPod launch story is more positive than 94% of Tech articles) and correct Wikipedia background (Liam Fox, Michael Howard). Insights on English CC-News found the same low month as notebook 02 (January 2017) |
 | Multilingual | TODO |
 | Conversation | TODO (intent accuracy) |
 
@@ -186,6 +187,8 @@ Full details: [docs/individual_contributions.md](docs/individual_contributions.m
 - Generated headlines are the first sentence of a short BART summary: informative, but much longer than real headlines. The model was never trained to write headlines.
 - Search, query expansion and enhancement only work on English. The embedding model (MiniLM) is English-only, and Wikipedia background describes entities as they are today, not when the article was written.
 - Entity background counts articles that mention a name anywhere, so a common surname ("Johnson") also counts other people with that name.
+- Name clean-up can merge two people who share a surname: "Mrs Howard" (Sandra) was counted under Michael Howard. spaCy labels products such as "iPod Photo" as organizations.
+- WordNet synonyms are often the wrong sense (film → "shoot"), so query expansion uses the articles' own words by default.
 
 TODO: limitations of the remaining modules, future improvements.
 

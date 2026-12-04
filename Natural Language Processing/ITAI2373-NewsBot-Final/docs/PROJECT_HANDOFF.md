@@ -138,14 +138,14 @@ ITAI2373-NewsBot-Final/
 - Charts: `plot_knowledge_graph` in `src/utils/visualization.py`.
 - Results: 5,597 entities, 21,501 links, 3,210 relationships; top: United States 374, Donald Trump 181, India 170. Remaining noise: "Kamala Harris Congress" (89, likely menu text), Twitter/Instagram/Tamil Nadu labelled PERSON.
 
-### Module B – Language models (notebook 04) – done Dec 4, 2026 (first run done; second run pending after fixes)
+### Module B – Language models (notebook 04) – done Dec 4, 2026 (run twice; Analysis cell written)
 - `summarizer.py` (`IntelligentSummarizer`): `summarize_extractive` (sum of TF-IDF word weights per sentence, top n in original order), `summarize_article` / `summarize_many` (BART via `AutoModelForSeq2SeqLM.generate`, brief 20–60 / balanced 40–120 / detailed 80–200 new tokens, input cut to 1,024 tokens, 4 beams; falls back to extractive 1/3/5 sentences), `summarize_multiple_articles` (brief per article, then summary of summaries; `focus_topic`), `generate_headline`, `last_method`.
 - `utils/evaluation.py`: `rouge_scores` (ROUGE-1/2/L F1, stemmed), `rouge_table` (average per method). Notebook compares **Lead-3, extractive and BART** on 200 BBC (40/category) and 200 CNN/DM articles → `data/results/rouge_scores.csv`.
 - `embeddings.py` (`SemanticSearchEngine`): `encode_documents` (MiniLM, normalized, cached to `data/processed/embeddings_<name>.npz` with a fingerprint), `semantic_search` (skips near-copies > 0.98), `find_similar_articles`, `keyword_search` (TF-IDF baseline), `expand_query` (nearest corpus words in embedding space + WordNet synonyms the corpus uses; spelling variants skipped; `last_expansion`).
 - `generator.py` (`ContentEnhancer`): `enhance_article` (headline + brief summary, tone vs. its category, 3 related articles, key entities with corpus counts / main category / graph neighbours / optional Wikipedia REST summary, plain-English `notes`), `generate_insights` (category mix, tone, most negative/positive category, worst article, emotions, dates and tone change, languages, sources, top entities).
 - **First-run results:** ROUGE-1/2/L on BBC: extractive 0.49/0.38/0.36, Lead-3 0.44/0.36/0.35, BART 0.34/0.25/0.26; on CNN/DM: BART 0.45/0.22/0.32, Lead-3 0.40/0.18/0.25, extractive 0.31/0.11/0.19. Semantic search clearly beats keyword search (see README).
 - **Fixes after the first run:** embedding-only expansion with 2× weight on the user's words and no near-duplicate words; entity title/short-name clean-up and a Wikipedia relevance check ("Fox" returned the animal); headlines = first complete sentence; BART warnings silenced; CC-News insights limited to Jun 2015 – Mar 2017.
-- **Next step:** rerun notebook 04, then fill sections 6–7 of its Analysis cell and the README/technical-doc rows for expansion and enhancement.
+- **Second run:** expansion now never hurts (small gains); Liam Fox / Michael Howard get correct Wikipedia pages; CC-News insights find January 2017 as the lowest month (matches notebook 02). Known remaining issue: "Mrs Howard" merged into Michael Howard (could keep female titles).
 
 ### Other finished pieces
 - `src/newsbot_system.py` `NewsBot2System.analyze_article` (classification, sentiment, entities; other sections fill in once modules exist).
@@ -162,7 +162,7 @@ ITAI2373-NewsBot-Final/
 - (Rich has the code plan for `fit_transform`/`get_topic_words` from an earlier session but hadn't applied it.)
 
 ### Module B – remaining
-- Run notebook 04 and write its Analysis cell from the real outputs. Optional: `cluster_similar_content` (KMeans on embeddings), `detect_information_gaps`.
+- Optional: `cluster_similar_content` (KMeans on embeddings), `detect_information_gaps`.
 
 ### Module C – Multilingual (`src/multilingual/`, notebook 05, GPU) – 20 pts
 - `language_detector.py`: langdetect with confidence (`DetectorFactory.seed = 0`).

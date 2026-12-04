@@ -259,7 +259,26 @@ Many CC-News stories (lifestyle, crime, local news) don't fit BBC's 5 categories
 | "climate change and the environment" | top 2 relevant, the rest loosely related |
 | Articles like "Apple iPod family expands market" | all 5 are about Apple or portable music (0.58–0.71) |
 
-**Query expansion and enhancement:** changed after the first run (see design decisions); results will be added after the second run.
+**Query expansion (second run, after the fixes):**
+- Added words: economy → gdp, business, industries; film → movie, cinema, screenplay; election → voting, voters, ballot; internet → web, cyber, broadband.
+- WordNet suggested saving / picture, shoot / – / net, so it's off by default.
+
+| Share of top 10 in the right category | keyword | keyword + expansion | semantic | semantic + expansion |
+|---|---|---|---|---|
+| economy (Business) | 1.0 | 1.0 | 1.0 | 1.0 |
+| election (Politics) | 1.0 | 1.0 | 1.0 | 1.0 |
+| film (Entertainment) | 1.0 | 1.0 | 0.8 | 0.9 |
+| internet (Tech) | 0.8 | 0.9 | 1.0 | 1.0 |
+
+- In the first run (no duplicate skipping, WordNet on, equal weights), film keyword search fell to 0.7.
+- With the fixes, expansion never lowers results, and semantic + expansion finds 1–2 relevant articles that lack the search word (economy, election).
+
+**Enhancement:**
+- Liam Fox and Michael Howard now get the correct Wikipedia summaries (the first run gave the animal for "Fox").
+- An iPod launch story is more positive than 94% of Tech articles.
+- Related articles are on topic (0.59–0.71).
+- Remaining error: "Mrs Howard" (Sandra) was merged into Michael Howard.
+- **Insights:** on BBC, Politics is the most negative category (33% negative). On English CC-News (2,000 articles, 21 months, 158 sources), the most negative month is January 2017, matching notebook 02.
 
 TODO: results for topics, summaries (ROUGE), multilingual and conversation (intent accuracy).
 
@@ -300,5 +319,7 @@ TODO: results for topics, summaries (ROUGE), multilingual and conversation (inte
 - Generated headlines are very short summaries, not trained headlines.
 - MiniLM, VADER and the Wikipedia lookup are English-only. Wikipedia describes entities today, not when the article was written.
 - Entity background counts every article that contains the name, so a shared surname also counts other people.
+- Name clean-up can merge two people with the same surname when spaCy finds only one full name ("Mrs Howard" → Michael Howard); keeping female titles would avoid this.
+- WordNet synonyms are often the wrong sense; query expansion gains on top of semantic search are small.
 
 TODO: limitations of the remaining modules.
