@@ -40,7 +40,7 @@ You are helping **Sergio Sanchez** (teammate of Richard "Rich" Fox) finish a col
 - **Running locally** (VS Code/Jupyter): install into the kernel with `%pip install -r ../requirements.txt`, then `import sys; !{sys.executable} -m spacy download en_core_web_sm`, then restart the kernel.
 - **"Unauthenticated requests to the HF Hub" warning:** harmless; the team chose not to set an HF token.
 - **Transformers v5 (what Colab installs) removed `pipeline("summarization")` and `pipeline("translation")`.** Load seq2seq models with `AutoTokenizer` + `AutoModelForSeq2SeqLM` and call `model.generate()` – see `src/language_models/summarizer.py`. **This matters for the MarianMT translator in Module C.**
-- **Tests:** `!python -m pytest -q` (Colab) or `pytest`. Currently **80 passed, 2 skipped** (the 2 skipped are topic-modeling tests to switch on when that module is done).
+- **Tests:** `!python -m pytest -q` (Colab) or `pytest`. Currently **81 passed, 2 skipped** (the 2 skipped are topic-modeling tests to switch on when that module is done).
 
 ---
 
@@ -170,10 +170,11 @@ ITAI2373-NewsBot-Final/
 - `cross_lingual_analyzer.py`: compare languages (counts, sentiment on translations, entities, topics), cultural context.
 - Once translation works, sentiment/emotions/entities can be run on the Spanish/German/Italian articles.
 
-### Module D – Conversation (`src/conversation/`, notebook 06) – code done Dec 4, 2026; notebook run pending
+### Module D – Conversation (`src/conversation/`, notebook 06) – done Dec 4, 2026 (run twice; Analysis written)
 - `intent_classifier.py`: TF-IDF + LR on `intent_examples.TRAIN_EXAMPLES` (20 per intent); keyword rules when confidence < 0.40. **89.6% on 48 unseen test questions** (CV on training 55%). `extract_query_entities`: category, sentiment, timeframe, names (spaCy + graph names), topic, sort.
 - `query_processor.py`: `QueryProcessor(articles, search_engine, summarizer, sentiment, graph, reference_date)`; follow-ups merge details with the last turn; `split_multi_part`; actions search/summarize/analyze/compare/explain/help. Notebook 06 answers from English CC-News (predicted categories), "today" = 2016-12-31.
 - `response_generator.py`: one template per action, helpful message when nothing is found.
+- **Run results:** follow-ups and the two-part question worked; Apple → iPhone, Tim Cook (CEO of); weak point = predicted CC-News categories. First-run bugs fixed: graph names that are ordinary words ("Tech", "WHO") matched questions; articles after "today" were included.
 - `NewsBot2System.query_processor` is not wired up yet (notebook 07 / integration).
 
 ### Integration and wrap-up

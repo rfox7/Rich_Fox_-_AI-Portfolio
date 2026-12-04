@@ -141,7 +141,8 @@ The Kaggle zip holds every file twice (two nested copies), so the loader keeps o
 | **Details from keyword lists + spaCy for names** (plus the knowledge graph's names for lowercase questions) | Categories, tone words and time periods are a short, known list; names are open-ended, so spaCy finds them. "More positive than" and "how negative" are treated as measurements, not filters. |
 | **Follow-up = starts like one ("what about", "only", "now") or refers back ("them", "it") without a new subject** | A new detail replaces the old one of the same kind; everything else carries over, so "What about last month?" keeps Tech + positive and only changes the period. |
 | **Split two-part questions only where the next word starts a new request** | "Summarize tech news and compare it with business" splits; "Compare Apple and Google" doesn't. "It" in the second part refers to the first part's subject. |
-| **"Today" = a fixed date inside the data** (31 Dec 2016 in notebook 06) | The news is historical. March 2017, the real end of the data, is mostly one website's press releases. |
+| **"Today" = a fixed date inside the data** (31 Dec 2016 in notebook 06), and nothing after it is used | The news is historical. March 2017, the real end of the data, is mostly one website's press releases. The first run showed 2017 press releases answering questions about "tech news". |
+| **Knowledge-graph names only match questions if they aren't ordinary words; acronyms must be in capitals** | First run: the graph held "Tech" and "WHO", so "tech news" required a mention of "Tech" and "who is…" looked up the World Health Organization. |
 | **Tone compared within the same category** | Politics is more negative than Sport overall, so "more negative than 80% of Politics articles" means more than comparing with all news. |
 
 ---
@@ -298,7 +299,27 @@ Many CC-News stories (lifestyle, crime, local news) don't fit BBC's 5 categories
 
 - 5-fold cross-validation on the 120 training questions is **55%**. The training questions are deliberately all different, so holding some out leaves the model with nothing similar to learn from. With so few examples, accuracy depends heavily on wording.
 - Misses: "news mentioning Microsoft please" (no search word the model knows), "summarize articles about Google" (pulled toward search by "articles about"), "what share of tech stories are positive" and "mood of this week's articles" (analyze phrased without "tone"/"sentiment"), "show me how this works" ("show me" usually means search).
-- Example conversation results: added after notebook 06 is run.
+**Example conversation (notebook 06, 11 questions; "today" = 31 Dec 2016):**
+
+| Question | Understood as | Result |
+|---|---|---|
+| Show me positive tech news from this week | search · Tech, positive, week | 4 articles |
+| What about last month? | follow-up (search) · Tech, positive, last_month | 11 articles |
+| Only the negative ones | follow-up · Tech, negative, last_month | 2 articles |
+| Summarize tech news and compare it with business | 2 parts: summarize · Tech; compare · Tech vs Business | BART summary; Tech +0.17 vs Business +0.06; Business 476 articles vs Tech 241 |
+| How has the tone of politics news changed this year? | analyze · Politics, year | 276 articles, -0.04, 46% negative; flat by month |
+| Compare Donald Trump and Hillary Clinton coverage | compare · names | 70 vs 32 articles, +0.06 vs +0.04 |
+| Who is connected to Apple? | explain · Apple | 31 articles; iPhone, macOS Sierra, China, Tim Cook (CEO of) |
+| Find articles about climate change | search · topic | 13 articles by meaning (papal encyclical, Paris deal) |
+| Show me negative entertainment news from yesterday | search · Entertainment, negative, yesterday | 1 article (actually a crime report – category error) |
+
+- **Fixed after the first run:**
+  - Knowledge-graph names that are ordinary words ("Tech", "WHO") were matched as names in questions. Now they're skipped, and acronyms must match in capitals.
+  - Articles dated after "today" were included.
+- **Remaining weak points:**
+  - Predicted categories (e.g. a Delhi police raid under Tech).
+  - A summary of mixed articles covers mostly one story.
+  - Names match without regard to capitals ("apple" the fruit).
 
 TODO: results for topics and multilingual.
 
@@ -307,8 +328,8 @@ TODO: results for topics and multilingual.
 ## 9. Testing
 
 - `pytest` from the project folder (in Colab: `!python -m pytest -q`).
-- **80 tests pass, 2 skipped** (the skipped tests switch on when topic modeling is built).
-- Tests cover data loading and cleaning, the CC-News loader, the classifier (ensemble, multi-label, batch), sentiment over time, unusual weeks, emotions (with a stand-in model so no download is needed), relationships, the knowledge graph and connections, and the full `NewsBot2System`. `tests/test_language_models.py` (26 tests) covers summaries and the BART fallback, ROUGE, the BBC News Summary loader, embeddings and their saved copy, semantic and keyword search, similar articles, query expansion, enhancement and insights – using small stand-in models, so BART and MiniLM aren't downloaded. `tests/test_conversation.py` (21 tests) covers intents and their accuracy, question details, follow-ups, two-part questions, every action, empty results and errors.
+- **81 tests pass, 2 skipped** (the skipped tests switch on when topic modeling is built).
+- Tests cover data loading and cleaning, the CC-News loader, the classifier (ensemble, multi-label, batch), sentiment over time, unusual weeks, emotions (with a stand-in model so no download is needed), relationships, the knowledge graph and connections, and the full `NewsBot2System`. `tests/test_language_models.py` (26 tests) covers summaries and the BART fallback, ROUGE, the BBC News Summary loader, embeddings and their saved copy, semantic and keyword search, similar articles, query expansion, enhancement and insights – using small stand-in models, so BART and MiniLM aren't downloaded. `tests/test_conversation.py` (22 tests) covers intents and their accuracy, question details, follow-ups, two-part questions, every action, empty results and errors.
 
 ---
 
@@ -346,6 +367,7 @@ TODO: results for topics and multilingual.
 - Intent model trained on 120 questions; unusual wording can be misread.
 - CC-News categories are predicted by the BBC classifier and are often uncertain.
 - "This week" is relative to a fixed date in historical data; narrow questions on a 2,000-article sample often return nothing (with a suggestion).
-- Follow-ups look back only one question and understand simple references only. Names must be spelled as in the articles.
+- Follow-ups look back only one question and understand simple references only. Names must be spelled as in the articles, and are matched without regard to capitals ("apple" the fruit counts).
+- Summaries of several unrelated articles mostly describe one of them.
 
 TODO: limitations of the remaining modules.

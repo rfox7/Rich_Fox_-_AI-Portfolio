@@ -148,7 +148,7 @@ BBC News Summary is the same 2004–2005 BBC collection as our classification da
 | Query expansion | Related words come from the articles' own vocabulary (film → movie, cinema, screenplay; election → voting, voters, ballot). After fixing the first version (duplicate words, wrong-sense WordNet synonyms), expansion never lowered results and helped a little (e.g. internet keyword search: share of top 10 in the right category 0.8 → 0.9). The gains are small because semantic search already understands related words |
 | Article enhancement and insights | Related articles, tone vs. category (e.g. an iPod launch story is more positive than 94% of Tech articles) and correct Wikipedia background (Liam Fox, Michael Howard). Insights on English CC-News found the same low month as notebook 02 (January 2017) |
 | Multilingual | TODO |
-| Conversation | **Intent accuracy 89.6%** (43 of 48) on test questions the model never saw (TF-IDF + Logistic Regression on 120 example questions; 87.5% from the model alone, the rest from keyword rules when it's unsure). Compare and explain 100%, analyze weakest (75%). Cross-validation on the training questions is only 55%, so the score depends a lot on how questions are worded. Example conversation in notebook 06 |
+| Conversation | **Intent accuracy 89.6%** (43 of 48) on test questions the model never saw (TF-IDF + Logistic Regression on 120 example questions; 87.5% from the model alone, the rest from keyword rules when it's unsure). Compare and explain 100%, analyze weakest (75%). Cross-validation on the training questions is only 55%, so the score depends a lot on how questions are worded. In an 11-question example conversation, follow-ups ("What about last month?", "Only the negative ones") and a two-part question ("Summarize tech news and compare it with business") were understood correctly. Weakest link: the predicted CC-News categories (a Delhi police raid filed under Tech) |
 
 ---
 
@@ -194,6 +194,8 @@ Full details: [docs/individual_contributions.md](docs/individual_contributions.m
 - Categories for CC-News come from the BBC classifier, which is unsure about most of them (notebook 02), so "tech news" can include articles that aren't really tech.
 - The news is historical, so "this week" means a week inside the data (notebook 06 treats 31 Dec 2016 as "today"). With ~2,000 articles over 21 months, narrow questions ("positive tech news from yesterday") often find nothing.
 - Follow-ups only look back one question, and only understand simple references ("what about...", "them", "it").
+- Names are matched anywhere in the text, ignoring capitals, so "Apple" also counts articles about the fruit.
+- A summary of several unrelated articles mostly describes one of them.
 
 TODO: limitations of the remaining modules, future improvements.
 
