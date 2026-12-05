@@ -35,5 +35,6 @@ Claude (Anthropic) helped set up the project structure, move midterm code into m
 
 - language models (Module B, notebook 04): the extractive and BART summarizer, headlines and multi-article summaries in `src/language_models/summarizer.py`; `rouge_scores()` and `rouge_table()` in `src/utils/evaluation.py`; the BBC News Summary and CNN/DailyMail loaders in `src/data_processing/data_validator.py`; embeddings, semantic and keyword search, similar articles and query expansion in `src/language_models/embeddings.py`; `enhance_article()` and `generate_insights()` in `src/language_models/generator.py`; `tests/test_language_models.py`; and notebook 04
 - conversational interface (Module D, notebook 06): the intent classifier and its 168 example questions (`src/conversation/intent_classifier.py`, `intent_examples.py`), question details, follow-ups and two-part questions in `query_processor.py`, the reply templates in `response_generator.py`, `intent_accuracy()` in `src/utils/evaluation.py`, `tests/test_conversation.py`, and notebook 06
+- charts: `plot_topic_trends()`, `save_figure()`, the interactive plotly versions of the three charts in `src/utils/visualization.py`, `tests/test_visualization.py`, and the chart-saving cells in notebook 02
 
 TODO: add any other AI help as it happens.

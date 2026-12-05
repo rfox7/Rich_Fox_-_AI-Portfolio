@@ -35,10 +35,10 @@ ITAI2373-NewsBot-Final/
 │   ├── language_models/       summaries, embeddings/search, content enhancement
 │   ├── multilingual/          language detection, translation, cross-language analysis
 │   ├── conversation/          intents, query handling, responses
-│   └── utils/                 logging, charts, evaluation, export
+│   └── utils/                 logging, charts (PNG + interactive HTML), evaluation, export
 ├── notebooks/         01–07, one per part of the system
 ├── tests/             pytest unit and integration tests
-├── data/              raw / processed / models / results
+├── data/              raw / processed / models / results (charts: results/*.png, *.html)
 ├── docs/              technical docs, user guide, API reference, deployment
 └── reports/           executive summary, technical report, slides (PDF)
 ```

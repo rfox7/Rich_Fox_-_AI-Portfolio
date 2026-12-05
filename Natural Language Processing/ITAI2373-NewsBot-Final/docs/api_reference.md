@@ -87,8 +87,14 @@
 
 | Function | Returns | Description |
 |---|---|---|
-| `plot_knowledge_graph(graph, max_nodes=40, center=None, min_weight=2)` | Axes | Network chart: node size = articles (relative to the largest), color = entity type, dark lines = relationships found; `center` zooms in on one entity. Draws the largest connected group and lists entities left without links underneath |
-| `plot_sentiment_timeline(timeline_df, group_col=None, value_col="avg_compound")` | Axes | Line chart of a `track_sentiment_over_time()` result, one line per group; circles flagged periods in red if the table has an `anomaly` column |
+Every `plot_*` chart below except the confusion matrix and category bars takes **`interactive=False`** (True = a plotly figure with hover details instead of a matplotlib chart) and **`save_as=None`** (a file name without extension: saves `data/results/<name>.png`, or `.html` when interactive).
+
+| Function | Returns | Description |
+|---|---|---|
+| `save_figure(fig, name, folder=None, dpi=150)` | Path | Saves a matplotlib figure/axes as PNG or a plotly figure as HTML (plotly.js loaded from the internet, so files stay small) in `data/results/` |
+| `plot_knowledge_graph(graph, max_nodes=40, center=None, min_weight=2, interactive=False, save_as=None)` | Axes or plotly Figure | Network chart: node size = articles (relative to the largest), color = entity type, dark lines = relationships found; `center` zooms in on one entity. Draws the largest connected group and lists entities left without links underneath. Interactive: hover an entity for type and article count, or a line's midpoint for shared articles and relationships |
+| `plot_sentiment_timeline(timeline_df, group_col=None, value_col="avg_compound", interactive=False, save_as=None)` | Axes or plotly Figure | Line chart of a `track_sentiment_over_time()` result, one line per group; circles flagged periods in red if the table has an `anomaly` column. Interactive hover shows the number of articles and z-scores |
+| `plot_topic_trends(topic_trends_df, topic_labels=None, kind="area", share=True, top_n=None, interactive=False, save_as=None)` | Axes or plotly Figure | Topic weight over time. Accepts wide (one column per topic) or long (`period`, `topic`, `weight`) tables. `kind="area"` stacks topics (with `share=True`, each period scaled to 100%); `"line"` draws one line per topic. `topic_labels` names topics (dict or list); `top_n` keeps the biggest |
 | `plot_confusion_matrix(cm, labels, title)` | Axes | Heatmap of a confusion matrix |
 | `plot_category_distribution(df, column="category")` | Axes | Bar chart of articles per category |
 

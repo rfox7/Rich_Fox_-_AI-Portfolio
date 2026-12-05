@@ -72,7 +72,7 @@ It grows out of our midterm NewsBot, which classified BBC News articles with 95.
 | ROUGE | `src/utils/evaluation.py` | 10 | ROUGE-1/2/L per summary and averaged per method | ✅ |
 | Multilingual | `src/multilingual/` | 11 | Language detection, translation, comparison | TODO |
 | Conversation | `src/conversation/` | 12 | Intent classifier, question details, follow-ups, two-part questions, reply templates | ✅ |
-| Charts | `src/utils/visualization.py` | – | Confusion matrix, tone timeline (unusual weeks circled), knowledge graph (sizes scaled to the largest entity; unlinked entities listed underneath) | ✅ (topic chart TODO) |
+| Charts | `src/utils/visualization.py` | – | Confusion matrix, tone timeline (unusual weeks circled), topic trends, knowledge graph (sizes scaled to the largest entity; unlinked entities listed underneath). Each also as an interactive plotly page; `save_as` writes PNG/HTML to `data/results/` | ✅ |
 
 ---
 
@@ -143,6 +143,7 @@ The Kaggle zip holds every file twice (two nested copies), so the loader keeps o
 | **Split two-part questions only where the next word starts a new request** | "Summarize tech news and compare it with business" splits; "Compare Apple and Google" doesn't. "It" in the second part refers to the first part's subject. |
 | **"Today" = a fixed date inside the data** (31 Dec 2016 in notebook 06), and nothing after it is used | The news is historical. March 2017, the real end of the data, is mostly one website's press releases. The first run showed 2017 press releases answering questions about "tech news". |
 | **Knowledge-graph names only match questions if they aren't ordinary words; acronyms must be in capitals** | First run: the graph held "Tech" and "WHO", so "tech news" required a mention of "Tech" and "who is…" looked up the World Health Organization. |
+| **Charts: matplotlib PNGs + plotly HTML pages, both saved to `data/results/`** | PNGs go in the docs and slides. Plotly could also make PNGs, but only with kaleido, which needs Chrome and is unreliable in Colab, so the PNGs come from matplotlib. The HTML pages load plotly from the internet, so each is ~15 KB, and `.gitignore` lets `data/results/*.png` and `*.html` into GitHub (other results stay local). |
 | **Tone compared within the same category** | Politics is more negative than Sport overall, so "more negative than 80% of Politics articles" means more than comparing with all news. |
 
 ---
@@ -328,8 +329,8 @@ TODO: results for topics and multilingual.
 ## 9. Testing
 
 - `pytest` from the project folder (in Colab: `!python -m pytest -q`).
-- **81 tests pass, 2 skipped** (the skipped tests switch on when topic modeling is built).
-- Tests cover data loading and cleaning, the CC-News loader, the classifier (ensemble, multi-label, batch), sentiment over time, unusual weeks, emotions (with a stand-in model so no download is needed), relationships, the knowledge graph and connections, and the full `NewsBot2System`. `tests/test_language_models.py` (26 tests) covers summaries and the BART fallback, ROUGE, the BBC News Summary loader, embeddings and their saved copy, semantic and keyword search, similar articles, query expansion, enhancement and insights – using small stand-in models, so BART and MiniLM aren't downloaded. `tests/test_conversation.py` (22 tests) covers intents and their accuracy, question details, follow-ups, two-part questions, every action, empty results and errors.
+- **88 tests pass, 2 skipped** (the skipped tests switch on when topic modeling is built).
+- Tests cover data loading and cleaning, the CC-News loader, the classifier (ensemble, multi-label, batch), sentiment over time, unusual weeks, emotions (with a stand-in model so no download is needed), relationships, the knowledge graph and connections, and the full `NewsBot2System`. `tests/test_language_models.py` (26 tests) covers summaries and the BART fallback, ROUGE, the BBC News Summary loader, embeddings and their saved copy, semantic and keyword search, similar articles, query expansion, enhancement and insights – using small stand-in models, so BART and MiniLM aren't downloaded. `tests/test_conversation.py` (22 tests) and `tests/test_visualization.py` (7 tests, every chart in both versions) covers intents and their accuracy, question details, follow-ups, two-part questions, every action, empty results and errors.
 
 ---
 

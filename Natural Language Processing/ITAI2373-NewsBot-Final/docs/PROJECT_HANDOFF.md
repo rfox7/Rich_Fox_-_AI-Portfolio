@@ -10,7 +10,7 @@
 
 You are helping **Sergio Sanchez** (teammate of Richard "Rich" Fox) finish a college final project: **NewsBot Intelligence System 2.0** for **ITAI 2373 (Natural Language Processing)** at Houston City College.
 
-- **Due: Thursday, December 11, 2026, 11:59 PM (Central).** Worth 200 points + up to 50 bonus.
+- **Due: Friday, December 11, 2026, 11:59 PM (Central).** Worth 200 points + up to 50 bonus.
 - Code runs in **Google Colab** from the GitHub repo. Python, scikit-learn, NLTK, spaCy, Hugging Face transformers, networkx, pandas, matplotlib.
 - **Keep the existing structure and style.** New code goes into the existing class/method stubs in `src/`, which currently `raise NotImplementedError("TODO: ...")`. Each stub's docstring has hints.
 - **For every finished task, also update:** a test in `tests/`, the matching notebook section, `README.md` (results + limitations), `docs/technical_documentation.md`, `docs/api_reference.md`, and the AI-assistance list in `docs/individual_contributions.md`.
@@ -40,7 +40,7 @@ You are helping **Sergio Sanchez** (teammate of Richard "Rich" Fox) finish a col
 - **Running locally** (VS Code/Jupyter): install into the kernel with `%pip install -r ../requirements.txt`, then `import sys; !{sys.executable} -m spacy download en_core_web_sm`, then restart the kernel.
 - **"Unauthenticated requests to the HF Hub" warning:** harmless; the team chose not to set an HF token.
 - **Transformers v5 (what Colab installs) removed `pipeline("summarization")` and `pipeline("translation")`.** Load seq2seq models with `AutoTokenizer` + `AutoModelForSeq2SeqLM` and call `model.generate()` – see `src/language_models/summarizer.py`. **This matters for the MarianMT translator in Module C.**
-- **Tests:** `!python -m pytest -q` (Colab) or `pytest`. Currently **81 passed, 2 skipped** (the 2 skipped are topic-modeling tests to switch on when that module is done).
+- **Tests:** `!python -m pytest -q` (Colab) or `pytest`. Currently **88 passed, 2 skipped** (the 2 skipped are topic-modeling tests to switch on when that module is done).
 
 ---
 
@@ -135,7 +135,7 @@ ITAI2373-NewsBot-Final/
 - `extract_relationships`: rule-based from the dependency parse – subject–verb–object, passive "by", prepositions ("meet with"), xcomp ("agreed to buy"), lists, job titles ("Tim Cook, chief executive of Apple"; "Apple CEO Tim Cook").
 - `build_knowledge_graph(texts, article_ids, sources)` (networkx): nodes = entities (`label`, `articles`); edges = same article (`weight`, `article_ids`) + `relations`; each article links its top 10 entities; drops entities in < 2 articles. Name cleanup: `ENTITY_ALIASES` (US/U.S./America → United States, etc.), drops photo credits/links, ignores a site's own name on its own pages, merges a lone surname into the dominant full name (3× rule).
 - `find_entity_connections` (shortest path, case-insensitive/partial names, suggestions on typos), `top_entities`.
-- Charts: `plot_knowledge_graph` in `src/utils/visualization.py`.
+- Charts (`src/utils/visualization.py`, done Dec 5): `plot_sentiment_timeline`, `plot_knowledge_graph`, `plot_topic_trends`, each with `interactive=True` (plotly) and `save_as="name"` (PNG/HTML in `data/results/`, allowed into git). Notebook 02 saves `confusion_matrix`, `sentiment_by_month`, `sentiment_weekly_unusual` (+ .html), `knowledge_graph_top40` (+ .html), `knowledge_graph_center` on its next run.
 - Results: 5,597 entities, 21,501 links, 3,210 relationships; top: United States 374, Donald Trump 181, India 170. Remaining noise: "Kamala Harris Congress" (89, likely menu text), Twitter/Instagram/Tamil Nadu labelled PERSON.
 
 ### Module B – Language models (notebook 04) – done Dec 4, 2026 (run twice; Analysis cell written)
@@ -157,7 +157,7 @@ ITAI2373-NewsBot-Final/
 ## What's left (stubs in the code + project plan rows)
 
 ### Module A – Topic modeling (`src/analysis/topic_modeler.py`, notebook 03) – 20 pts
-- `fit_transform` (LDA on `CountVectorizer(max_df=0.9, min_df=5)`; NMF on TF-IDF), `get_topic_words`, `get_article_topics`, `find_optimal_topics` (gensim coherence c_v; `utils/evaluation.topic_coherence`), `track_topic_trends` (needs dates → CC-News), `cluster_articles`, `visualize_topics` (pyLDAvis or plotly), `plot_topic_trends` in visualization.py.
+- `fit_transform` (LDA on `CountVectorizer(max_df=0.9, min_df=5)`; NMF on TF-IDF), `get_topic_words`, `get_article_topics`, `find_optimal_topics` (gensim coherence c_v; `utils/evaluation.topic_coherence`), `track_topic_trends` (needs dates → CC-News), `cluster_articles`, `visualize_topics` (pyLDAvis or plotly). `plot_topic_trends` is ready: pass `track_topic_trends()` output (one column per topic, or period/topic/weight rows) with `topic_labels` and `save_as="topic_trends"`.
 - Tips: validate on BBC first (topics should resemble the 5 categories); run CC-News **one language at a time** (the preprocessor only removes English stopwords); compare LDA vs NMF. Remove the two `@pytest.mark.skip` lines in `tests/test_topic_modeling.py`.
 - (Rich has the code plan for `fit_transform`/`get_topic_words` from an earlier session but hadn't applied it.)
 

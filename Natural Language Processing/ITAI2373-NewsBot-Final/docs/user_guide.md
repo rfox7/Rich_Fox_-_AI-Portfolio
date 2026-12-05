@@ -62,6 +62,9 @@
 - The **network chart** shows connections: bigger circles appear in more articles, colors show the type (person, organization, place), and dark lines are relationships NewsBot found.
 - **Connections** show the shortest chain between two names, e.g. Tim Cook → Donald Trump ("met with").
 
+### Saved charts
+The notebooks save their charts in `data/results/`. The **.png** files are pictures for documents and slides. The **.html** files are interactive: open one in a browser, hover over a point or a name for details, and drag to zoom.
+
 ### Summaries
 - **Extractive** summaries copy the article's most important sentences word for word.
 - **BART** summaries are written by an AI model in its own words. They read better but can occasionally get a detail wrong, so check anything important against the article.

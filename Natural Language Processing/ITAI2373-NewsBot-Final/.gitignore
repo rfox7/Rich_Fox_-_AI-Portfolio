@@ -16,6 +16,9 @@ data/processed/*
 data/models/*
 data/results/*
 !data/**/.gitkeep
+# ...except charts, which the docs and slides use
+!data/results/*.png
+!data/results/*.html
 
 # OS
 .DS_Store
