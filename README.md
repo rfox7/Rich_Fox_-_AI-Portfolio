@@ -108,15 +108,16 @@ Robotics on a real robot: a SunFounder PiDog V2 quadruped
 
 **What you'll find:**
 - Assignments, labs and journals across the robotics pipeline: sensors, perception, control, ROS, human-robot interaction
-- Team final project: **PiDog Hallway Patrol**, an autonomous robot dog that patrols a school hallway
-- Technical report with results from 30 logged test runs
+- Team final project: **PiDog Hallway Patrol**, an autonomous robot dog that patrols a school hallway, with a technical report on 30 logged test runs
+- Team final project: **PiDog Cup Game**, where the dog plays the shell game by voice, tracks a hidden ball under shuffled cups, and walks to the right cup
 - Ethical focus: safety around people, privacy when a robot takes photos, accessibility
 
-**Start here:** [`Robot Operating Sys & Platform/README.md`](Robot%20Operating%20Sys%20%26%20Platform/README.md) or the [PiDog Patrol project](Robot%20Operating%20Sys%20%26%20Platform/PiDog%20Patrol/README.md)
+**Start here:** [`Robot Operating Sys & Platform/README.md`](Robot%20Operating%20Sys%20%26%20Platform/README.md) or the [PiDog Patrol](Robot%20Operating%20Sys%20%26%20Platform/PiDog%20Patrol/README.md) and [PiDog Cup Game](Robot%20Operating%20Sys%20%26%20Platform/PiDog%20Cup%20Game/README.md) projects
 
 **Key Topics:**
 - Sensing and perception (ultrasonic distance, camera, touch, IMU)
-- Computer vision on a robot (ArUco marker navigation, face detection and aiming)
+- Computer vision on a robot (ArUco marker navigation, face detection and aiming, color tracking)
+- Voice commands and spoken responses
 - Control loops (hallway centering, obstacle stops and detours)
 - Logging and measuring robot performance
 - Safety, privacy and responsible robotics
@@ -162,7 +163,7 @@ Other courses completed as part of the Applied AI & Robotics program at Houston 
 | **Computer Vision** | ~120 hours | 12 | 1 (Object tracking) | Visual understanding → Autonomous agents |
 | **Machine Learning** | ~120 hours | 12 | 2 (Heart disease + Capstone) | Complete ML workflow → Ethical deployment |
 | **AI Applications & Ethics** | ~120 hours | 12 modules | 3 case studies | Applied AI across industries → Ethics & governance |
-| **Robot Operating System & Platform** | ~120 hours | Labs + journals | 1 (PiDog Hallway Patrol) | Sensors & control → Autonomous robot |
+| **Robot Operating System & Platform** | ~120 hours | Labs + journals | 2 (PiDog Hallway Patrol + PiDog Cup Game) | Sensors & control → Autonomous robot |
 | **Deep Learning** | ~120 hours | Module assignments + lab notebooks | 2 (Diffusion midterm + PipelinePilot agent) | Neural networks → Diffusion models → AI agents |
 | **TOTAL (CV + ML)** | ~600 hours | 60 | 8 | AI systems design & responsible deployment |
 

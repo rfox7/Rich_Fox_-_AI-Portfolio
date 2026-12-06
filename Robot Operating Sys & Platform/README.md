@@ -199,7 +199,11 @@ The course emphasizes both **foundational concepts** and **practical, hands-on s
 
 ---
 
-## 🐕 Final Project: PiDog Hallway Patrol
+## 🐕 Final Projects
+
+Team 5 built two PiDog V2 projects for the final.
+
+### PiDog Hallway Patrol
 
 **Team 5:** Rich Fox, Sergio Sanchez, Brandon Matias
 
@@ -220,6 +224,20 @@ A SunFounder PiDog V2 patrols the hallway outside C145 on its own: it walks to a
 
 **Tools:** Python, OpenCV (ArUco markers, face detection), SunFounder `pidog` and `vilib` libraries, CSV logging and analysis
 
+### PiDog Cup Game
+
+**Team 5:** Sergio Sanchez, Rich Fox, Brandon Matias
+
+The PiDog plays the shell game. You say "Cup game," show it an orange peel (the "ball"), cover the peel with one of two blue cups, and shuffle the cups. When you ask "Where is the ball?", the dog walks to the cup it thinks hides the ball and stops 38 cm in front of it. When you lift the cup, it wags its tail if it was right or shakes its head if it missed. The camera and the microphone run at the same time, so the dog keeps tracking the cups while it listens.
+
+- **Project folder:** [PiDog Cup Game](PiDog%20Cup%20Game/)
+- **Project README:** [PiDog Cup Game/README.md](PiDog%20Cup%20Game/README.md)
+- **Technical report:** [PiDog_Cup_Game_Technical_Report.pdf](PiDog%20Cup%20Game/PiDog_Cup_Game_Technical_Report.pdf)
+- **Summary slides:** [PiDog_Cup_Game_Summary.pdf](PiDog%20Cup%20Game/PiDog_Cup_Game_Summary.pdf)
+- **Demo video:** [Watch on Google Drive](https://drive.google.com/file/d/1P1zNa0neOT8rnreVYOp-BQlI2zKt8gq3/view?usp=drive_link)
+
+**Tools:** Python, OpenCV (color tracking), SunFounder `pidog` and `vilib` libraries, SpeechRecognition (voice commands), espeak-ng (speech)
+
 ---
 
 ## 📂 Folder Structure
@@ -235,7 +253,8 @@ Robot Operating Sys & Platform/
 ├── Journal 9 10.docx
 ├── Journal 11 12.docx
 ├── Journal 13.docx
-└── PiDog Patrol/   Final project: code, README, technical report, test log
+├── PiDog Patrol/   Final project: code, README, technical report, test log
+└── PiDog Cup Game/ Final project: code, README, technical report, summary slides
 ```
 
 ---
@@ -275,8 +294,8 @@ Robot Operating Sys & Platform/
 | 12 | Autonomous Systems and Decision Making | ✅ Journal | [Journal 11–12](Journal%2011%2012.docx) | — |
 | 13 | Robot Manipulation and Grasping | ✅ Journal | [Journal 13](Journal%2013.docx) | — |
 | 14 | Course Review and Modern Trends | ✅ Completed | — | — |
-| 15 | Final Project (Part 1) | ✅ Complete | [PiDog Patrol](PiDog%20Patrol/) | [README](PiDog%20Patrol/README.md) |
-| 16 | Final Project Submission | ✅ Complete | [Technical report](PiDog%20Patrol/PiDog_Hallway_Patrol_Technical_Report.md) | — |
+| 15 | Final Project (Part 1) | ✅ Complete | [PiDog Patrol](PiDog%20Patrol/), [PiDog Cup Game](PiDog%20Cup%20Game/) | [Patrol](PiDog%20Patrol/README.md), [Cup Game](PiDog%20Cup%20Game/README.md) |
+| 16 | Final Project Submission | ✅ Complete | [Patrol report](PiDog%20Patrol/PiDog_Hallway_Patrol_Technical_Report.md), [Cup Game report](PiDog%20Cup%20Game/PiDog_Cup_Game_Technical_Report.pdf) | — |
 
 ---
 
@@ -315,4 +334,4 @@ From sensors and perception to kinematics, control, SLAM, and human-robot intera
 
 ---
 
-*Status: Course complete | Final project: PiDog Hallway Patrol*
+*Status: Course complete | Final projects: PiDog Hallway Patrol and PiDog Cup Game*
