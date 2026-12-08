@@ -72,8 +72,58 @@ Never put a real key in a notebook or any file in the repo.
 pytest
 ```
 
-Expected: **134 passed**. In Colab: `!python -m pytest -q` after the setup cell.
+Expected: **142 passed**. In Colab: `!python -m pytest -q` after the setup cell.
 
 ## 7. Web app (bonus)
 
-TODO: how to start the app locally and the live URL (Hugging Face Spaces / Render / PythonAnywhere).
+The web app runs **on your own computer** (Gradio, at http://127.0.0.1:7860). Nothing is put online, and it works without a GPU.
+
+**What you need:** Python 3.10–3.12, about 6 GB of free disk space (the libraries plus ~2.5 GB of models, downloaded once) and 8 GB of RAM (16 GB is more comfortable).
+
+**1. Install (once).** Windows, in a terminal (PowerShell or Command Prompt):
+```
+cd "C:\Rich_Fox_-_AI-Portfolio\Natural Language Processing\ITAI2373-NewsBot-Final"
+py -3.12 -m venv .venv
+.venv\Scripts\activate
+python -m pip install -r requirements.txt
+python -m spacy download en_core_web_sm
+```
+On macOS/Linux: `python3 -m venv .venv`, `source .venv/bin/activate`, then the same two install lines. Put `BBC News Train.csv` in `data/raw/`.
+
+**2. Build the app data (once, ~15–25 min on a laptop).**
+```
+python -m app.build_data
+```
+This trains the classifier and topic model on BBC News. It then loads 2,000 English CC-News articles (2015–2017) for the chat, scores and encodes them, builds the knowledge graph, and saves everything to `data/models/newsbot_app/` (git ignores this folder).
+- Faster, no download: `python -m app.build_data --collection bbc` (~3–5 min). The chat then answers about the BBC articles, which have no dates, so questions like "this week" don't apply.
+- Smaller: `--articles 1000`.
+- Or build it in Colab (GPU): run `!python -m app.build_data` after the setup cell, then `!cd data/models && zip -r /content/newsbot_app.zip newsbot_app`. Download the zip and unzip it into `data/models/` on your computer.
+
+**3. Start the app.**
+```
+python -m app.web
+```
+Your browser opens http://127.0.0.1:7860 (if it doesn't, open that address yourself). Startup takes ~20–40 s. Stop the app with Ctrl+C. On Windows you can instead **double-click `run_app.bat`**: it uses `.venv`, builds the app data the first time, then starts the app.
+
+Options: `--port 8000`, `--cpu` (ignore a GPU), `--no-browser`, `--folder` (another saved build).
+
+**Speed without a GPU** (estimated for a typical laptop; notebook 07 measured Colab's 2-core CPU):
+
+| | Time |
+|---|---|
+| Category, tone, topics, names, similar articles, chat answers | under 1 s |
+| Emotions | ~0.5 s (first use downloads 330 MB) |
+| Translation (Spanish/German/Italian articles) | ~4–8 s (first use downloads 300 MB per language) |
+| AI summary (BART) - optional tick box | ~8–15 s (first use downloads 1.6 GB) |
+| Summary without the tick box (key sentences) | instant |
+
+**Troubleshooting**
+- *"No saved NewsBot in data/models/newsbot_app"*: run step 2 first.
+- *"BBC training data not found"*: put `BBC News Train.csv` in `data/raw/`.
+- *Port already in use*: `python -m app.web --port 7861`.
+- *Windows: "blocked by your organization's Device Guard policy" or "DLL load failed … An Application Control policy has blocked this file"*: on a personal Windows 11 PC this is usually **Smart App Control**. It blocks unsigned files that Python packages contain (pip.exe, SciPy, PyTorch).
+  - Check it in **Windows Security → App & browser control → Smart App Control settings**. Turning it off fixes this, but Windows only lets you turn it back on by resetting Windows. Defender antivirus keeps running.
+  - If it's already off, a connected work or school account may be applying the policy (**Settings → Accounts → Access work or school**). On a work PC, ask IT rather than changing anything.
+  - `python -m pip install …` works where the `pip.exe` launcher is blocked.
+- *Python 3.13/3.14 only*: install 3.12 alongside it (`py install 3.12`, then `py -3.12 -m venv .venv`). Some libraries may not have ready-made Windows packages for the newest Python yet.
+- *A warning about symlinks on Windows* (from the model download cache) is harmless. The models just take a little more disk space.

@@ -40,7 +40,7 @@ You are helping **Sergio Sanchez** (teammate of Richard "Rich" Fox) finish a col
 - **Running locally** (VS Code/Jupyter): install into the kernel with `%pip install -r ../requirements.txt`, then `import sys; !{sys.executable} -m spacy download en_core_web_sm`, then restart the kernel.
 - **"Unauthenticated requests to the HF Hub" warning:** harmless; the team chose not to set an HF token.
 - **Transformers v5 (what Colab installs) removed `pipeline("summarization")` and `pipeline("translation")`.** Load seq2seq models with `AutoTokenizer` + `AutoModelForSeq2SeqLM` and call `model.generate()` – see `src/language_models/summarizer.py`. **This matters for the MarianMT translator in Module C.**
-- **Tests:** `!python -m pytest -q` (Colab) or `pytest`. Currently **134 passed**.
+- **Tests:** `!python -m pytest -q` (Colab) or `pytest`. Currently **142 passed**.
 
 ---
 
@@ -83,6 +83,7 @@ ITAI2373-NewsBot-Final/
 │   ├── multilingual/             language_detector.py, translator.py, cross_lingual_analyzer.py (done)
 │   ├── conversation/             intent_classifier.py, intent_examples.py, query_processor.py, response_generator.py (done)
 │   └── utils/                    logger.py, visualization.py, evaluation.py, export.py, benchmark.py
+├── app/                          build_data.py (run once), web.py (local Gradio app); run_app.bat for Windows
 ├── notebooks/                    01_Data_Exploration … 07_System_Integration (setup cell + sections + Analysis cell)
 ├── tests/                        conftest.py, test_preprocessing.py, test_classification.py, test_ner.py,
 │                                 test_topic_modeling.py, test_integration.py, test_language_models.py
@@ -186,6 +187,13 @@ ITAI2373-NewsBot-Final/
   - `tests/test_integration.py`: 14 tests (every section filled, translation first, one failing step/article doesn't stop the rest, one translation batch per language, report + exports, conversation, timing incl. scaling, spaCy graph).
 - Notebook 07 rebuilt: train, index, 3 articles end to end (+ check every section is filled), 100-article batch (75 en + 25 es), insights report, conversation, GPU vs CPU timing. **Run Dec 8: no errors; Analysis written; timing table in the technical doc** (BART 25× and MarianMT 20× faster on the T4; batch of 100 in 123 s, 0 failures). Fix after the run: the report's "seconds per article" now counts the whole batch (1.23 s), not just the per-article steps (0.106 s).
 - **Then: run all 7 notebooks in a fresh Colab session** and fix anything that breaks.
+
+### Web app (bonus) - done Dec 8, 2026, runs locally
+- `app/build_data.py` (run once: train on BBC, index 2,000 English CC-News articles, save to `data/models/newsbot_app/`), `app/web.py` (Gradio: Analyze, Chat, About tabs; 127.0.0.1 only), `run_app.bat` (Windows double-click).
+- `NewsBot2System.save()` / `load()`, and `index_articles(embeddings=, graph=)` so loading doesn't rebuild anything.
+- Fixes along the way: the summarizer kept using BART once loaded even when switched off; cultural context in the system now uses the knowledge graph's English article counts (London is no longer "needs context").
+- `tests/test_web_app.py` (8 tests). Tested here with stand-in models: build 141 s (BBC collection), load 0.5 s, the page serves.
+- **Works on Rich's laptop (Windows 11, CPU only, Python 3.12, Dec 8):** built from 2,000 CC-News articles (ensemble classifier, 5,547 names in the graph), and the app runs. Setup notes: Python 3.14 was the only version installed, so 3.12 was added with `py install 3.12`. Smart App Control blocked pip.exe and SciPy's DLLs until it was turned off. Both are now in the deployment guide's troubleshooting.
 - **Docs:** finish TODOs in README/technical doc/user guide; **executive summary** (business value, ROI, use cases, competitor comparison); demo videos; **reflective journal** (~3 pages); **slides** (15–20 with speaker notes, each member's part marked); individual contributions.
 - **Optional bonus:** web app (the midterm had a Gradio app), research extension.
 

@@ -31,7 +31,7 @@
    - **03** – the main topics and how they change over time
    - **05** – Spanish, German and Italian news: detect, translate, compare, and find the same story in each language
    - **07** – the full system: analyze any article (in English, Spanish, German or Italian), a batch of 100, a report on the whole collection, a chat, and how fast each step is
-3. For notebooks 02 and 04, switch to a GPU first: **Runtime → Change runtime type → T4 GPU**. It's free and makes the AI models much faster.
+3. For notebooks 02, 04, 05, 06 and 07, switch to a GPU first: **Runtime → Change runtime type → T4 GPU**. It's free and makes the AI models much faster.
    - Notebook 04 also asks for the **BBC News Summary** zip. Download it from [Kaggle](https://www.kaggle.com/datasets/pariza/bbc-news-summary) (Download button, top right) and choose it when asked.
 4. Run the first cell. When it asks, choose the file **BBC News Train.csv** from your computer (download it from [Kaggle](https://www.kaggle.com/competitions/learn-ai-bbc/data) first).
 5. Click **Runtime → Run all.** The first run takes a few minutes while it downloads the news and the models.
@@ -86,6 +86,24 @@ The notebooks save their charts in `data/results/`. The **.png** files are pictu
 ### Added context
 - **Tone vs. its subject:** e.g. "more negative than 91% of Politics articles."
 - **Background** on each key name: how many other articles mention it, mostly in which subject, and a short Wikipedia description. Wikipedia describes them *today*, which may differ from when the article was written.
+
+## Using the web app (on your own computer)
+
+The web app does the same things as the notebooks, in a browser page on your own computer. Nothing is put online, and no GPU is needed.
+
+**Start it:** follow the one-time setup in the [deployment guide, section 7](deployment_guide.md#7-web-app-bonus). After that, start it with `python -m app.web`, or on Windows double-click `run_app.bat`. Your browser opens http://127.0.0.1:7860.
+
+**Analyze an article**
+1. Paste a headline and the article text, or click one of the examples. Spanish, German and Italian articles work too: they're translated to English first, and the translation is shown at the bottom.
+2. Choose the extras:
+   - **AI summary:** a summary written by BART. On a laptop without a GPU it takes ~10–15 s. Unticked, you get the article's key sentences instantly.
+   - **Emotions:** joy, anger, fear and so on, in about half a second.
+   - **Wikipedia background:** a short description of the main names (needs internet).
+3. Click **Analyze**. You get the language, the category with how sure NewsBot is (a ⚠️ means "best guess"), the tone, the emotion, the main topics, a summary, the names highlighted in the text, who did what, similar articles from the collection, and names that may need explaining.
+
+**Chat about the news:** type a question, or click an example, and press Enter. It answers about the news collection loaded in the app (by default 2,000 English articles from 2015–2017, with "today" set to 31 Dec 2016). Follow-ups work ("What about last month?"). **New conversation** starts over.
+
+**About:** what's loaded, and how fast each part is on your computer.
 
 ## Asking questions
 
@@ -149,6 +167,8 @@ English, Spanish, German and Italian news is loaded. French was planned but isn'
 | A warning about **unauthenticated requests to the HF Hub** | Harmless. It only means downloads aren't logged in to Hugging Face. |
 | **"Can't find …bbc-news-summary.zip"** (notebook 04) | Run the cell again and choose the zip you downloaded from Kaggle. |
 | Notebook 04 says it's **using extractive summaries instead** | BART didn't load, usually because there's no GPU or not enough memory. Switch to a T4 GPU, then **Runtime → Restart session** and run again. |
+| **Web app: "No saved NewsBot"** | Run `python -m app.build_data` once first (see the deployment guide, section 7). |
+| **Web app on Windows: "blocked by … policy"** | Usually Windows Smart App Control - see the deployment guide, section 7, Troubleshooting. |
 | **"CUDA out of memory"** | Lower `SUMMARIZER_BATCH_SIZE` in `config/settings.py` (e.g. to 4), restart the session and run again. |
 
 ## Video demonstrations

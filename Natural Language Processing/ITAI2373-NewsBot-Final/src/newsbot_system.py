@@ -18,8 +18,11 @@ Big models (BART, MarianMT, the embedding and emotion models) are created here b
 only loaded the first time they are used, so starting the system is quick.
 """
 
+import json
 import time
+from pathlib import Path
 
+import joblib
 import numpy as np
 import pandas as pd
 
@@ -100,6 +103,7 @@ class NewsBot2System:
         self.intent_classifier = self._safe("IntentClassifier", IntentClassifier, nlp=nlp)
         self.query_processor = self._safe("QueryProcessor", QueryProcessor, newsbot_system=self,
                                           intent_classifier=self.intent_classifier)
+        self.info = {}          # what load() read from info.json
         self.graph = None       # knowledge graph of the indexed articles
         self.articles = None    # the indexed collection (search, conversation, similar articles)
 
@@ -159,12 +163,13 @@ class NewsBot2System:
         return result
 
     def index_articles(self, df, cache_name: str = None, build_graph: bool = True,
-                       reference_date=None) -> pd.DataFrame:
+                       reference_date=None, embeddings=None, graph=None) -> pd.DataFrame:
         """Load the collection that search, similar articles, insights and conversation use.
 
         Adds predicted categories (if there is no category column) and tone, encodes the
         articles for semantic search, builds the knowledge graph and hands everything to
         the query processor. ``reference_date`` is "today" for questions like "this week".
+        ``embeddings`` / ``graph``: already computed (from save()), so nothing is rebuilt.
         """
         df = df.reset_index(drop=True).copy()
         for col in ("title", "content"):
@@ -182,10 +187,21 @@ class NewsBot2System:
         if "compound" not in df.columns:
             df = self.sentiment.score_articles(df)
         texts = df["title"].fillna("").astype(str) + ". " + df["content"].fillna("").astype(str)
-        if self.search_engine is not None:
+        if self.search_engine is not None and embeddings is not None:
+            if len(embeddings) != len(df):
+                raise ValueError(f"{len(embeddings)} embeddings for {len(df)} articles")
+            eng = self.search_engine
+            eng.texts, eng.documents = texts.tolist(), df.reset_index(drop=True)
+            eng.doc_embeddings = np.asarray(embeddings)
+            eng.vocab = eng.vocab_embeddings = None
+            eng._tfidf = eng._tfidf_matrix = None
+            eng._cache_name = cache_name
+        elif self.search_engine is not None:
             self._safe("Search index", self.search_engine.encode_documents, texts,
                        documents=df, cache_name=cache_name)
-        if build_graph and self.entity_mapper is not None:
+        if graph is not None:
+            self.graph = graph
+        elif build_graph and self.entity_mapper is not None:
             ids = df["article_id"] if "article_id" in df.columns else None
             sources = df["source"] if "source" in df.columns else None
             self.graph = self._safe("Knowledge graph", self.entity_mapper.build_knowledge_graph,
@@ -193,6 +209,13 @@ class NewsBot2System:
         if self.enhancer is not None:
             self.enhancer.graph = self.graph
             self.enhancer._scored_corpus = None
+        if self.cross_lingual is not None and self.graph is not None:
+            # how many English articles mention each name -> what needs explaining (cultural context)
+            from collections import Counter
+            self.cross_lingual.reference = Counter({
+                name: len(data.get("_article_set") or ()) or int(data.get("articles", 0) or 0)
+                for name, data in self.graph.nodes(data=True)})
+            self.cross_lingual.reference_size = len(df)
         if self.query_processor is not None:
             self.query_processor.graph = self.graph
             if self.graph is not None and self.intent_classifier is not None:
@@ -200,6 +223,70 @@ class NewsBot2System:
             self.query_processor.set_articles(df, reference_date)
         self.articles = df
         return df
+
+    # ------------------------------------------------------------------
+    # Save and load (e.g. for the local web app)
+    # ------------------------------------------------------------------
+    def save(self, folder=None) -> Path:
+        """Save everything that takes long to build, so it can be loaded in seconds.
+
+        Writes to ``folder`` (default data/models/newsbot_app/, which git ignores):
+        classifier.joblib, topic_model.joblib, articles.pkl (the indexed collection),
+        embeddings.npy (its search vectors), knowledge_graph.joblib and info.json.
+        The big pretrained models (BART, MarianMT, ...) aren't saved - they come from
+        the Hugging Face cache.
+        """
+        folder = Path(folder or settings.MODELS_DIR / "newsbot_app")
+        folder.mkdir(parents=True, exist_ok=True)
+        if self.classifier.best_model is None:
+            raise RuntimeError("Train the classifier first (train_classifier)")
+        self.classifier.save(folder / "classifier.joblib")
+        if self.topic_modeler is not None and self.topic_modeler.model is not None:
+            joblib.dump(self.topic_modeler, folder / "topic_model.joblib")
+        info = {"saved_at": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M"),
+                "classifier": self.classifier.best_model_name,
+                "topics": list(self.topic_modeler.get_topic_names().values())
+                if self.topic_modeler is not None and self.topic_modeler.model is not None else []}
+        if self.articles is not None:
+            self.articles.to_pickle(folder / "articles.pkl")
+            info["articles"] = int(len(self.articles))
+            if self.search_engine is not None and self.search_engine.doc_embeddings is not None:
+                np.save(folder / "embeddings.npy", self.search_engine.doc_embeddings)
+            if self.graph is not None:
+                joblib.dump(self.graph, folder / "knowledge_graph.joblib")
+                info["graph_entities"] = int(self.graph.number_of_nodes())
+            ref = getattr(self.query_processor, "reference_date", None)
+            info["reference_date"] = None if ref is None else str(pd.Timestamp(ref).date())
+            if "date" in self.articles.columns:
+                d = pd.to_datetime(self.articles["date"], errors="coerce", utc=True)
+                if d.notna().any():
+                    info["from"], info["to"] = f"{d.min():%Y-%m-%d}", f"{d.max():%Y-%m-%d}"
+        (folder / "info.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
+        logger.info("Saved NewsBot to %s", folder)
+        return folder
+
+    @classmethod
+    def load(cls, folder=None, **kwargs) -> "NewsBot2System":
+        """Load a system saved with save(). ``kwargs`` go to NewsBot2System(...)."""
+        folder = Path(folder or settings.MODELS_DIR / "newsbot_app")
+        if not (folder / "classifier.joblib").exists():
+            raise FileNotFoundError(f"No saved NewsBot in {folder} - run the build step first")
+        bot = cls(**kwargs)
+        bot.classifier.load(folder / "classifier.joblib")
+        if (folder / "topic_model.joblib").exists():
+            bot.topic_modeler = joblib.load(folder / "topic_model.joblib")
+            if bot.enhancer is not None:
+                bot.enhancer.topics = bot.topic_modeler
+        info_path = folder / "info.json"
+        bot.info = json.loads(info_path.read_text(encoding="utf-8")) if info_path.exists() else {}
+        if (folder / "articles.pkl").exists():
+            articles = pd.read_pickle(folder / "articles.pkl")
+            emb = np.load(folder / "embeddings.npy") if (folder / "embeddings.npy").exists() else None
+            graph = joblib.load(folder / "knowledge_graph.joblib") \
+                if (folder / "knowledge_graph.joblib").exists() else None
+            bot.index_articles(articles, embeddings=emb, graph=graph, build_graph=False,
+                               reference_date=bot.info.get("reference_date"))
+        return bot
 
     # ------------------------------------------------------------------
     # One article

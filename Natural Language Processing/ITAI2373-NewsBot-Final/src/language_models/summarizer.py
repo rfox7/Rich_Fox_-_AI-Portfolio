@@ -78,10 +78,10 @@ class IntelligentSummarizer:
     # ------------------------------------------------------------------
     def _load(self):
         """Load BART once. Returns True if it's ready; False means use the extractive fallback."""
+        if not self.use_transformer:        # switched off (even if BART is already loaded)
+            return False
         if self.model is not None:
             return True
-        if not self.use_transformer:
-            return False
         try:
             import torch
             from transformers import AutoModelForSeq2SeqLM, AutoTokenizer

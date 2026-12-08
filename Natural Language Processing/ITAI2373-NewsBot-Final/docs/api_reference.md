@@ -12,13 +12,26 @@
 |---|---|---|
 | `components()` | DataFrame | Each slot, its class and status (e.g. "needs index_articles()", "BART loads on first use") |
 | `train_classifier(df, run_cv=True)` | dict | Trains the category classifier on `title`, `content`, `category` and fits the topic model (named topics) |
-| `index_articles(df, cache_name=None, build_graph=True, reference_date=None)` | DataFrame | Loads the collection used by search, similar articles, insights and conversation: predicts categories when there are none (`category_source = "predicted"`), scores tone, encodes for search, builds the knowledge graph, hands it all to the query processor |
+| `index_articles(df, cache_name=None, build_graph=True, reference_date=None, embeddings=None, graph=None)` | DataFrame | `embeddings`/`graph`: already computed (from `save()`), so nothing is rebuilt. Loads the collection used by search, similar articles, insights and conversation: predicts categories when there are none (`category_source = "predicted"`), scores tone, encodes for search, builds the knowledge graph, hands it all to the query processor |
 | `analyze_article(title, content, summarize=True, translate=True, emotions=True, relationships=True, similar=True, cultural_context=True, enhance=False, language=None)` | dict | Every section in `SECTIONS`: `language`, `translation` (other languages, done first), `classification`, `sentiment`, `emotions`, `entities`, `relationships`, `topics` (named), `summary` + `summary_method`, `headline`, `similar_articles` (after `index_articles`), `cultural_context` (other languages), `enhancement` (Wikipedia, only with `enhance=True`), `insights`. Plus `timings` (seconds per step), `errors` (steps that failed) and `total_seconds` |
 | `batch_analysis(df, summarize=True, translate=True, emotions=False, relationships=False, similar=False, cultural_context=False, show_progress=True)` | list of dicts | Many articles: language detection, translation (one batch per language) and summaries in batches first, then each article with a progress bar. A failed article or step is recorded in its `error`/`errors`; the rest carry on |
 | `results_table(records)` | DataFrame | One row per analyzed article: language, English title, category, confidence, tone, emotion, main topic, key names, summary, seconds, error |
 | `generate_insights_report(df=None, records=None, report_type="comprehensive", name="insights_report", save=True, charts=True)` | dict | Collection report: overview, plain-English insights, categories, tone (overall, by category, by month), topics, most-mentioned names, the analyzed batch (`seconds_per_article` = the whole batch incl. batched translation and summaries; `per_article_steps_seconds` = the per-article steps only), charts. Saved as JSON + Markdown (+ batch CSV) in `data/results/`; paths in `saved_to`. `"brief"` = overview + insights |
 | `process_query(user_query)` | str | Answers a plain-English question about the indexed articles (needs `index_articles` first) |
+| `save(folder=None)` | Path | Saves what takes long to build to `data/models/newsbot_app/` (git-ignored): `classifier.joblib`, `topic_model.joblib`, `articles.pkl` (indexed collection), `embeddings.npy`, `knowledge_graph.joblib`, `info.json`. Pretrained models aren't saved |
+| `NewsBot2System.load(folder=None, **kwargs)` | NewsBot2System | Loads a saved system in seconds, ready for analysis, search and chat; `kwargs` go to the constructor (e.g. `device="cpu"`). `info` holds `info.json` |
 | `benchmark(df, n=100, steps=(...), translation_language=None, max_seconds_per_step=600)` | DataFrame | Times classification, NER, summary, translation and search on `n` articles (see `src.utils.benchmark`) |
+
+## `app` - local web app
+
+| Function | Returns | Description |
+|---|---|---|
+| `python -m app.build_data [--collection ccnews\|bbc] [--articles 2000] [--reference-date 2016-12-31] [--folder ...]` | – | Trains on BBC, indexes the news collection and saves it with `NewsBot2System.save()` |
+| `app.build_data.build(collection="ccnews", n_articles=2000, reference_date=None, folder=None, bbc_path=None)` | Path | The same, from Python |
+| `python -m app.web [--port 7860] [--cpu] [--no-browser] [--folder ...]` | – | Starts the Gradio page on http://127.0.0.1:7860 (local only, `share=False`) |
+| `app.web.analyze(bot, title, content, ai_summary=False, emotions=True, background=False)` | tuple | What the Analyze tab shows: overview (Markdown), category probabilities, summary, highlighted names, details, insights, English translation |
+| `app.web.chat(bot, message, history)` | (list, str) | Adds the question and answer to the chat history (role/content messages) |
+| `app.web.build_ui(bot)` | gr.Blocks | The page: Analyze, Chat and About tabs |
 
 ## `src.utils.benchmark`
 

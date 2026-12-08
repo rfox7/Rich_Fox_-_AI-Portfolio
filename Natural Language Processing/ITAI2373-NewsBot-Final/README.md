@@ -20,7 +20,7 @@ NewsBot 2.0 builds on our [midterm NewsBot](../../ITAI2373-NewsBot-Midterm) (95.
 | **B. Language understanding** | Article summaries, search by meaning, added context and insights | Summaries ✅ (extractive + BART, 3 lengths, headlines, multi-article), ROUGE on 2 reference sets ✅, semantic search ✅, query expansion ✅, article enhancement + insights ✅ |
 | **C. Multilingual** | Detect language, translate, compare coverage across languages | Language detection ✅ (with confidence and a reliable flag), translation ✅ (MarianMT, long articles in chunks), back-translation quality scores ✅, cross-language comparison ✅, cultural context ✅, the same story in different languages ✅ (`compare_story_coverage`: matched across languages with multilingual embeddings, then tone and names compared) |
 | **D. Conversation** | Ask questions like "Show me positive tech news from this week" | Intent classifier ✅ (6 intents), question details ✅ (category, tone, time period, names, topic), follow-ups ✅, two-part questions ✅, reply templates ✅ |
-| **Integration** | One system for everything: analyze one article or a batch, report on a collection, chat, export | `NewsBot2System` ✅ (every module wired in; articles in other languages translated first), batch analysis ✅ (progress bar, failures isolated), insights report ✅ (JSON + Markdown + CSV + charts), timing ✅ (GPU vs CPU) |
+| **Integration** | One system for everything: analyze one article or a batch, report on a collection, chat, export | `NewsBot2System` ✅ (every module wired in; articles in other languages translated first), batch analysis ✅ (progress bar, failures isolated), insights report ✅ (JSON + Markdown + CSV + charts), timing ✅ (GPU vs CPU), **local web app ✅** (Gradio: analyze, chat, about; save/load so it starts in seconds) |
 
 ---
 
@@ -37,6 +37,8 @@ ITAI2373-NewsBot-Final/
 │   ├── multilingual/          language detection, translation, cross-language analysis
 │   ├── conversation/          intents, query handling, responses
 │   └── utils/                 logging, charts (PNG + interactive HTML), evaluation, export
+├── app/               local web app: build_data.py (run once), web.py (Gradio page)
+├── run_app.bat        Windows: double-click to start the web app
 ├── notebooks/         01–07, one per part of the system
 ├── tests/             pytest unit and integration tests
 ├── data/              raw / processed / models / results (charts: results/*.png, *.html)
@@ -67,7 +69,7 @@ In Colab, run the first cell: it clones this repo, installs everything, and asks
 **Google Colab**
 1. Click an **Open in Colab** badge in the Notebooks table above.
 2. Run the first cell. It clones the repo, installs everything, and asks for `BBC News Train.csv` (download it from [Kaggle](https://www.kaggle.com/competitions/learn-ai-bbc/data) first).
-3. **Runtime → Run all.** Notebook 04 also asks for the [BBC News Summary zip](https://www.kaggle.com/datasets/pariza/bbc-news-summary) and needs a **T4 GPU** runtime.
+3. **Runtime → Run all.** Notebooks 02 and 04–07 need a **T4 GPU** runtime (01 and 03 run on a CPU). Notebook 04 also asks for the [BBC News Summary zip](https://www.kaggle.com/datasets/pariza/bbc-news-summary).
 
 **Locally**
 ```bash
@@ -76,6 +78,18 @@ python -m spacy download en_core_web_sm
 pytest                      # run the tests
 jupyter notebook notebooks/
 ```
+
+**Web app (on your computer, no GPU needed)**
+```bash
+python -m app.build_data    # once: trains and prepares 2,000 news articles (~15-25 min)
+python -m app.web           # opens http://127.0.0.1:7860
+```
+On Windows, double-click `run_app.bat`. The app has three tabs:
+- **Analyze:** paste an article in English, Spanish, German or Italian and get language, translation, category, tone, emotion, topics, summary, highlighted names, who-did-what, similar articles and insights.
+- **Chat:** ask about the news collection, e.g. "Show me positive tech news from this week" or "Who is connected to Angela Merkel?".
+- **About:** what's loaded and how fast each part is.
+
+Everything but the optional AI summary and translation answers in under a second on a laptop. Setup and speeds: [deployment guide, section 7](docs/deployment_guide.md#7-web-app-bonus).
 
 **Quick example**
 ```python
