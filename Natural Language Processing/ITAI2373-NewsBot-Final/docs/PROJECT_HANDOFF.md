@@ -156,10 +156,10 @@ ITAI2373-NewsBot-Final/
 
 ## What's left (stubs in the code + project plan rows)
 
-### Module A – Topic modeling (`src/analysis/topic_modeler.py`, notebook 03) – done Dec 7, 2026 (Sergio's version + completion); notebook run pending
+### Module A – Topic modeling (`src/analysis/topic_modeler.py`, notebook 03) – done Dec 7, 2026 (Sergio's version + completion)
 - Sergio built the first full version (Dec 7). Completed on top: news filler-word removal (`TOPIC_EXTRA_STOPWORDS`), automatic topic names (`THEME_WORDS`), `evaluation.topic_coherence()` used by `find_optimal_topics()` over 5–15 topics, `coherence()`, `topics_table()`, `compare_clusters()` (purity / adjusted Rand / NMI), topic shares in `track_topic_trends()`, small HTML chart, `plot_topic_coherence()`.
 - BBC results (deterministic): NMF 5 topics = BBC's 5 categories, purity 0.91, ARI 0.79; LDA 5 purity 0.87, ARI 0.71; coherence best NMF 15 (0.821, flat 0.78–0.82), LDA 5 (0.709).
-- **Next step:** run notebook 03 (CPU, ~15–20 min) for the CC-News topic trends, then write its Analysis cell.
+- **Run done (Dec 7), Analysis written.** CC-News: best 12 topics (0.735); peaks match real events (Pope Jun/Oct 2015, Trump Aug/Nov 2016 + Jan 2017, Rio Olympics Aug 2016, VW scandal Sep 2015); Cars = 54% of Mar 2017 is a data artifact. Charts in `data/results/`.
 
 ### Module B – remaining
 - Optional: `cluster_similar_content` (KMeans on embeddings), `detect_information_gaps`.

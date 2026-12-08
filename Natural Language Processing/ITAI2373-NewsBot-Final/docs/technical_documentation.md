@@ -351,7 +351,34 @@ Many CC-News stories (lifestyle, crime, local news) don't fit BBC's 5 categories
 - **Coherence is best at 15 topics for NMF (0.821), but nearly flat from 5 to 15 (0.78–0.82).** At 15, the categories split into specific stories: tennis (Hewitt, Roddick), a Greek doping case (Kenteris), the Yukos oil affair, games consoles and music. That's why purity stays high while adjusted Rand drops.
 - **For LDA, coherence is best at 5 topics (0.709).**
 
-**CC-News topics over time:** added after notebook 03 is run.
+**CC-News topics over time (2,000 English articles, June 2015 – March 2017):**
+
+**Topic count:** coherence peaks at **12 topics (0.735)**. It rises from 0.674 at 5 topics, then falls. That's a clearer peak than BBC's.
+
+**The 12 topics:**
+- government/politics
+- Trump/US election
+- sport
+- business/banking
+- crime/police
+- the Pope
+- cars
+- food & lifestyle (23% of articles; a catch-all, much of it from thrillist.com)
+- schools
+- health
+- Canadian markets/oil
+- gardening
+
+**Monthly peaks that match real events:**
+
+| Topic | Peak months | Event |
+|---|---|---|
+| Pope Francis | Jun 2015, Oct 2015 | *Laudato si'* encyclical; Synod on the Family |
+| Trump / election | Aug 2016, Nov 2016, Jan 2017 | campaign; election; inauguration |
+| Sport | Aug 2016 | Rio Olympics |
+| Cars | Sep 2015 | Volkswagen emissions scandal |
+
+**Data artifact:** Cars reaches **54% of March 2017** (one website's car-industry press releases; see notebook 02). It's the main reason Cars tops the first-3-vs-last-3-months "risers". Charts: `data/results/topic_trends_ccnews.png`/`.html`, `topic_trends_movers.png`, `topic_coherence_ccnews.png`.
 
 TODO: results for multilingual.
 
