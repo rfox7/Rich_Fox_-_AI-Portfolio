@@ -184,7 +184,7 @@ ITAI2373-NewsBot-Final/
   - `device` option added to the summarizer, search engine, translator and emotion model.
   - Fix: the enhancer crashed on collections with an empty category column (CC-News); `index_articles` now fills it with predicted categories (`category_source = "predicted"`).
   - `tests/test_integration.py`: 14 tests (every section filled, translation first, one failing step/article doesn't stop the rest, one translation batch per language, report + exports, conversation, timing incl. scaling, spaCy graph).
-- Notebook 07 rebuilt: train, index, 3 articles end to end (+ check every section is filled), 100-article batch (75 en + 25 es), insights report, conversation, GPU vs CPU timing. **Next: run it, write its Analysis, put the timing table in the technical doc.**
+- Notebook 07 rebuilt: train, index, 3 articles end to end (+ check every section is filled), 100-article batch (75 en + 25 es), insights report, conversation, GPU vs CPU timing. **Run Dec 8: no errors; Analysis written; timing table in the technical doc** (BART 25× and MarianMT 20× faster on the T4; batch of 100 in 123 s, 0 failures). Fix after the run: the report's "seconds per article" now counts the whole batch (1.23 s), not just the per-article steps (0.106 s).
 - **Then: run all 7 notebooks in a fresh Colab session** and fix anything that breaks.
 - **Docs:** finish TODOs in README/technical doc/user guide; **executive summary** (business value, ROI, use cases, competitor comparison); demo videos; **reflective journal** (~3 pages); **slides** (15–20 with speaker notes, each member's part marked); individual contributions.
 - **Optional bonus:** web app (the midterm had a Gradio app), research extension.

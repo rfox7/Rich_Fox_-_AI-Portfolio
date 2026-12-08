@@ -267,11 +267,28 @@ Many CC-News stories (lifestyle, crime, local news) don't fit BBC's 5 categories
 | BART first call (loads the model) | 34 s | GPU |
 | BART, 200 articles (balanced) | 138 s (BBC) / 221 s (CNN/DM, longer articles) | T4 GPU |
 | Embeddings for 2,225 articles | 19 s (incl. model download) | T4 GPU |
+| Full analysis of 100 articles (batch, 75 en + 25 es) | 123 s | T4 GPU (notebook 07) |
+| BART / MarianMT, 100 articles | 106 s / 59 s vs ~45 min / ~19 min | T4 GPU vs CPU (notebook 07) |
 | English CC-News date scan (first run per session) | ~4 min | any |
 
 ### System timing, 100 articles (notebook 07)
 
-*Filled in after notebook 07 runs: classification, NER, summary, translation and search on 100 articles, T4 GPU vs CPU.*
+Measured in notebook 07 (Colab, Dec 8, 2026) with `compare_devices()`, using the batched methods a real run uses. Model loading is not included.
+
+| Step | Articles | T4 GPU | CPU | GPU speed-up | Per article (GPU / CPU) |
+|---|---|---|---|---|---|
+| Classification (ensemble, scikit-learn) | 100 | – | 0.84 s | CPU only | – / 8 ms |
+| Named entities (spaCy `en_core_web_sm`) | 100 | – | 6.5 s | CPU only | – / 65 ms |
+| Summaries (BART-large-CNN, balanced) | 100 | 106 s | ~2,673 s (~45 min)* | 25× | 1.1 s / 27 s |
+| Translation es→en (MarianMT, first 2,500 characters) | 100 | 59 s | ~1,156 s (~19 min)* | 20× | 0.6 s / 12 s |
+| Search: encode articles (MiniLM-L6) | 100 | 0.49 s | 7.8 s | 16× | 5 ms / 78 ms |
+| Search: answer 100 queries | 100 | 0.75 s | 2.1 s | 2.8× | 8 ms / 21 ms |
+
+\*Timed on 6 (BART) and 11 (MarianMT) articles on the CPU, then scaled up to 100.
+
+- **Whole pipeline, 100 articles (75 English + 25 Spanish), T4 GPU:** 123 s (1.23 s per article), 0 failures. Most of it is the batched translation and summaries. The per-article steps average names 66 ms, emotions 18 ms, category 13 ms, tone 6 ms, topics 3 ms.
+- **One-time costs per session:** loading English + Spanish CC-News took 14 min (840 s). Indexing 2,000 articles took 202 s (search vectors + knowledge graph). Training took 126 s. First calls load the models: BART 29 s, emotions 7.6 s, MarianMT ~10 s (including downloads).
+- **Conclusion:** the transformer steps need a GPU (20–25× faster). Classification, NER and search are fine on a CPU.
 
 ### Summaries, search and enhancement (notebook 04)
 
@@ -527,6 +544,10 @@ First-run values in brackets.
 - MarianMT changes names ("Buzzati" → "Buizzati"), translates idioms word for word, garbles ALL-CAPS text and still sometimes drops a sentence.
 - The Wikipedia relevance check can pass a wrong page from the same region ("Congreso" → a Chilean band); spaCy's English model mislabels foreign places and venues as people.
 - With 400 short articles, one broad topic takes 24–35% of each language, so the topic shares are less stable than tone.
+- **System (notebook 07):**
+  - The BBC-trained classifier and topic model fit CC-News poorly: 76 of 100 batch articles are flagged for review, and one BBC topic ("Crime & courts") takes 36% of CC-News.
+  - The emotion model's second-strongest emotion (often disgust or fear for ordinary news) is a weak signal.
+  - Loading CC-News costs ~14 min per session.
 - Story matching by question has no date filter and a low cut-off (0.35), so it can return a different event on the same subject, or an unrelated article when a language has nothing close.
 
 TODO: limitations of the remaining modules.

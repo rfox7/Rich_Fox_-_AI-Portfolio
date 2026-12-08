@@ -378,6 +378,7 @@ class NewsBot2System:
         article (or one batch) is recorded in that article's ``error``/``errors`` and the
         rest carry on. Use results_table() to turn the result into a DataFrame.
         """
+        started = time.perf_counter()
         df = df.reset_index(drop=False).rename(columns={"index": "row"})
         titles = df["title"].fillna("").astype(str).tolist() if "title" in df.columns else [""] * len(df)
         contents = df["content"].fillna("").astype(str).tolist() if "content" in df.columns else [""] * len(df)
@@ -441,6 +442,10 @@ class NewsBot2System:
                 rec = {"row": df.at[i, "row"], "title": titles[i], "error": f"{type(err).__name__}: {err}",
                        "insights": [], "timings": {}, "errors": {}}
             records.append(rec)
+        # whole batch incl. the batched translation and summaries (per-article timings leave them out)
+        per_article = round((time.perf_counter() - started) / max(n, 1), 3)
+        for rec in records:
+            rec["batch_seconds_per_article"] = per_article
         failed = sum(1 for r in records if r["error"] or r.get("errors"))
         if failed:
             logger.warning("%d of %d articles had a failed step (see 'error'/'errors').", failed, n)
@@ -587,7 +592,9 @@ class NewsBot2System:
             table = self.results_table(records)
             batch = {"articles": int(len(table)),
                      "failed": int(table["error"].notna().sum()),
-                     "seconds_per_article": round(float(table["seconds"].mean()), 3),
+                     "seconds_per_article": records[0].get("batch_seconds_per_article",
+                                                           round(float(table["seconds"].mean()), 3)),
+                     "per_article_steps_seconds": round(float(table["seconds"].mean()), 3),
                      "predicted_categories": table["category"].value_counts().to_dict(),
                      "needs_review": int(table["needs_review"].fillna(False).sum())}
             if table["original_category"].notna().any():

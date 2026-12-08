@@ -141,6 +141,8 @@ def test_insights_report_and_exports(bot, news, tmp_path, monkeypatch):
     assert set(report["categories"]) == {"Sport", "Business"}
     assert "average_tone" in report["sentiment"] and report["topics"]
     assert report["batch"]["articles"] == 4 and report["batch"]["failed"] == 0
+    # whole-batch time (incl. batched steps) is at least the per-article steps alone
+    assert report["batch"]["seconds_per_article"] >= report["batch"]["per_article_steps_seconds"]
     assert report["insights"]
     md = (tmp_path / "test_report.md").read_text(encoding="utf-8")
     for heading in ("# NewsBot 2.0 insights report", "## Overview", "## Key insights", "## Categories",
