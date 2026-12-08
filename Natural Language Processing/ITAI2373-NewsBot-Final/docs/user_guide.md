@@ -29,7 +29,8 @@
    - **04** – summaries, search by meaning, related words, added context
    - **06** – asking NewsBot questions
    - **03** – the main topics and how they change over time
-   - **05, 07** – *(TODO)* other languages, the full system
+   - **05** – Spanish, German and Italian news: detect, translate, compare
+   - **07** – *(TODO)* the full system
 3. For notebooks 02 and 04, switch to a GPU first: **Runtime → Change runtime type → T4 GPU**. It's free and makes the AI models much faster.
    - Notebook 04 also asks for the **BBC News Summary** zip. Download it from [Kaggle](https://www.kaggle.com/datasets/pariza/bbc-news-summary) (Download button, top right) and choose it when asked.
 4. Run the first cell. When it asks, choose the file **BBC News Train.csv** from your computer (download it from [Kaggle](https://www.kaggle.com/competitions/learn-ai-bbc/data) first).
@@ -114,7 +115,7 @@ If nothing matches, NewsBot says so and suggests what to change, e.g. a longer t
 The article doesn't look like anything it learned from. It learned from 5 subjects of BBC news, so stories about crime, travel or local events often get flagged. That's the flag doing its job.
 
 **Why is the mood and emotion analysis only in English?**
-The tools that read mood and emotion only understand English. Spanish, German and Italian articles will be translated first (TODO, notebook 05).
+The tools that read mood and emotion only understand English, so notebook 05 translates Spanish, German and Italian articles into English first and measures those. A translation mistake can change the result.
 
 **Why is most news "neutral"?**
 News is mostly factual reporting. That's normal and expected.

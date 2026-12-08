@@ -205,4 +205,36 @@ Actions: **search** (count + top 5), **summarize** (summary of the 5 best matche
 
 `suggest_topic_name(words)` (same module): "Theme: word, word" from `THEME_WORDS`, or the first three words.
 
-## TODO: LanguageDetector, Translator, CrossLingualAnalyzer
+## `src.multilingual.language_detector.LanguageDetector`
+
+| Method | Returns | Description |
+|---|---|---|
+| `LanguageDetector(min_confidence=0.80, min_chars=50)` | – | langdetect with `DetectorFactory.seed = 0` |
+| `detect_language(text)` | dict | `language`, `confidence`, `reliable` (False if shorter than `min_chars` or below `min_confidence`); empty or no letters → `"unknown"` |
+| `detect_batch(texts)` | list | Same for many texts; a failure gives `"unknown"` |
+| `detection_report(texts, true_languages)` | dict | `accuracy`, `reliable_share`, `accuracy_reliable`, `per_language` table, `details` |
+
+## `src.multilingual.translator.Translator`
+
+| Method | Returns | Description |
+|---|---|---|
+| `Translator(target_language="en", max_chars=2500, embedder=None)` | – | Helsinki-NLP MarianMT; models load on first use and are cached |
+| `translate_text(text, source_language, target_language=None)` | dict | `translation`, `source_language`, `target_language`, `model`, `chunks`, `truncated`. Same language → returned unchanged; no direct model → through English |
+| `translate_batch(texts, source_language, target_language=None)` | list | Many articles; all their chunks share GPU batches |
+| `split_into_chunks(text, tokenizer=None, max_tokens=400)` | list | Whole sentences grouped up to `max_tokens` (very long sentences split by words) |
+| `prepare(text)` | str | Clean spacing; cut to `max_chars` at the last full sentence |
+| `assess_translation_quality(original, translated, source_language, use_embeddings=True)` | dict | Back-translation, `bleu`, `chrf`, `back_similarity`, `cross_similarity` |
+| `assess_quality_batch(originals, translations, source_language)` | DataFrame | Same for many articles |
+| `quality_report(scores)` | DataFrame | Average scores per language |
+| `_get_pipeline(src, tgt)` | (tokenizer, model) | Loads one MarianMT model (`AutoModelForSeq2SeqLM`); ValueError if Helsinki-NLP has none |
+
+## `src.multilingual.cross_lingual_analyzer.CrossLingualAnalyzer`
+
+| Method | Returns | Description |
+|---|---|---|
+| `CrossLingualAnalyzer(detector=None, translator=None, sentiment=None, entity_mapper=None, topics=None)` | – | All optional; missing tools are created when needed |
+| `analyze_cross_lingual(df, language_col="language", text_col="text", english_col="text_en", n_entities=5, n_topic_words=3, n_topics=8)` | dict | `summary` (per language: articles, avg_tone, positive, negative, top_entities, top_topics), `topic_shares` (language × topic), `entities`. Measured on the English versions; missing ones are translated |
+| `english_texts(df, ...)` | Series | English version of every article |
+| `build_reference(english_texts)` | Counter | English articles mentioning each name |
+| `extract_cultural_context(text, source_language, translation=None, min_english_mentions=2, explain=False)` | dict | `places`, `groups`, `organizations`, `people`, `needs_context` (names English news rarely mentions), `explanations` (Wikipedia, checked for relevance) |
+| `compare_story_coverage(df, query)` | – | TODO (optional) |

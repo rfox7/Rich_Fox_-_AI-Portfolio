@@ -18,7 +18,7 @@ NewsBot 2.0 is a news analysis system built in Python. It reads news articles an
 - **short summaries and headlines**, **search by meaning**, related words for searches, and **added context** for an article (related stories, background on key names, how its tone compares)
 - **answers to questions in plain English** ("Show me positive tech news from this week"), with follow-ups and two-part questions
 - **the main topics** in the news and how they rise and fall over time
-- *(TODO)* other languages
+- **news in Spanish, German and Italian**: detect the language, translate to English, check the translation, compare coverage, and point out local names an English reader may not know
 
 It grows out of our midterm NewsBot, which classified BBC News articles with 95.1% accuracy.
 
@@ -71,7 +71,7 @@ It grows out of our midterm NewsBot, which classified BBC News articles with 95.
 | Search | `src/language_models/embeddings.py` | 10 | Embeddings (saved to disk), search by meaning, similar articles, keyword search for comparison, query expansion | ✅ (clustering TODO, optional) |
 | Enhancement and insights | `src/language_models/generator.py` | 10–11 | Related articles, entity background, tone vs. category; plain-English findings across many articles | ✅ |
 | ROUGE | `src/utils/evaluation.py` | 10 | ROUGE-1/2/L per summary and averaged per method | ✅ |
-| Multilingual | `src/multilingual/` | 11 | Language detection, translation, comparison | TODO |
+| Multilingual | `src/multilingual/` | 11 | Language detection (confidence, reliable flag, accuracy report), MarianMT translation in chunks, back-translation quality (BLEU, chrF, embedding similarity), cross-language comparison, cultural context | ✅ (story-coverage comparison optional TODO) |
 | Conversation | `src/conversation/` | 12 | Intent classifier, question details, follow-ups, two-part questions, reply templates | ✅ |
 | Charts | `src/utils/visualization.py` | – | Confusion matrix, tone timeline (unusual weeks circled), topic trends, knowledge graph (sizes scaled to the largest entity; unlinked entities listed underneath). Each also as an interactive plotly page; `save_as` writes PNG/HTML to `data/results/` | ✅ |
 
@@ -150,6 +150,11 @@ The Kaggle zip holds every file twice (two nested copies), so the loader keeps o
 | **Pick the topic count by c_v coherence (5–15)**, but also show 5 topics | Coherence measures whether a topic's words really appear together. 5 topics matches BBC's categories, so the clusters can be checked against them. |
 | **Name topics automatically** from their top words and a theme word list ("Politics: labour, election") | Readable labels in tables, charts and the docs without hand-naming every run; no match → the first three words. `set_topic_names()` overrides. |
 | **Topic trends: each article's topic weights scaled to add to 1, then averaged per month** | NMF weights have no fixed scale, so long articles would otherwise count more. Months with under 20 articles are left out. |
+| **Language detection: langdetect with a fixed seed; "reliable" only with 50+ characters and 0.80+ confidence** | langdetect is random without a seed. Headlines are often too short for a sure guess, so the flag tells later steps when not to trust it. Without langdetect the result is "unknown" (the first version fell back to rules that called French "Spanish"). |
+| **MarianMT loaded with `AutoModelForSeq2SeqLM`; articles split into chunks of whole sentences (≤ 400 tokens) and translated in shared GPU batches** | Free, no API key, one model per language pair. Transformers v5 removed `pipeline("translation")`. MarianMT reads ~512 tokens, so longer text would be cut off. Batching the chunks of many articles together is much faster than one article at a time. Pairs with no model go through English. |
+| **Translation quality by back-translation: BLEU, chrF and multilingual-embedding similarity** | No reference translations exist for CC-News. Translating back and comparing shows what got lost. BLEU is strict about wording, chrF less so, and embedding similarity checks meaning; the multilingual model can also compare the original with the English translation directly. |
+| **Compare languages on the English versions** (tone, names, one shared topic model) | VADER, spaCy `en_core_web_sm` and the topic model are English tools; one shared topic model lets topic shares be compared directly. |
+| **"Needs context" = English news rarely mentions the name** (fewer than 2 of 2,000 English articles) | A data-driven test of what an English reader is unlikely to know, instead of a hand-made list. Wikipedia explanations are kept only if they're close in meaning to the article. |
 | **Tone compared within the same category** | Politics is more negative than Sport overall, so "more negative than 80% of Politics articles" means more than comparing with all news. |
 
 ---
@@ -185,7 +190,10 @@ All settings are in `config/settings.py`. The ones most likely to be changed:
 | `WIKIPEDIA_MIN_SIMILARITY` | 0.25 | A Wikipedia summary must be at least this close in meaning to the article to be shown |
 | `QUERY_EXPANSION_VOCAB_SIZE`, `DUPLICATE_SIMILARITY` | 5000, 0.98 | Words considered for query expansion; above this similarity two articles count as copies |
 | `BBC_SUMMARY_PATH`, `CNN_DM_REPO`, `CNN_DM_TEST_FILE` | `data/raw/bbc-news-summary.zip`, `abisee/cnn_dailymail`, `3.0.0/test-…parquet` | Reference-summary data |
-| `TRANSLATION_MODEL_PATTERN` | Helsinki-NLP | Translation models (TODO) |
+| `TRANSLATION_MODEL_PATTERN` | `Helsinki-NLP/opus-mt-{src}-{tgt}` | Translation models |
+| `TRANSLATION_MAX_TOKENS_PER_CHUNK`, `TRANSLATION_BATCH_SIZE`, `TRANSLATION_MAX_CHARS` | 400, 16, 2500 | Chunk size (MarianMT reads ~512 tokens), chunks per GPU batch, characters of each article translated |
+| `MULTILINGUAL_EMBEDDING_MODEL` | `paraphrase-multilingual-MiniLM-L12-v2` | Meaning similarity across languages (translation quality) |
+| `LANGUAGE_MIN_RELIABLE_CHARS`, `LANGUAGE_MIN_CONFIDENCE` | 50, 0.80 | Below either, a detected language is flagged unreliable |
 | `INTENT_MIN_CONFIDENCE`, `TOPIC_MIN_SIMILARITY`, `SUMMARY_MAX_ARTICLES`, `RECENT_DAYS` | 0.40, 0.30, 5, 30 | Conversation: when keyword rules decide the intent; how close an article must be to a question's topic; articles read for a summary answer; what "recent" means |
 | `NEWS_API_KEY`, `HF_TOKEN`, `NEWSBOT_LOG_LEVEL` | read from environment variables | Never stored in the repo |
 
@@ -380,15 +388,17 @@ Many CC-News stories (lifestyle, crime, local news) don't fit BBC's 5 categories
 
 **Data artifact:** Cars reaches **54% of March 2017** (one website's car-industry press releases; see notebook 02). It's the main reason Cars tops the first-3-vs-last-3-months "risers". Charts: `data/results/topic_trends_ccnews.png`/`.html`, `topic_trends_movers.png`, `topic_coherence_ccnews.png`.
 
-TODO: results for multilingual.
+### Multilingual (notebook 05)
+
+*Code finished and tested with stand-in models; detection accuracy, translation quality and the cross-language comparison will be added after notebook 05 is run.*
 
 ---
 
 ## 9. Testing
 
 - `pytest` from the project folder (in Colab: `!python -m pytest -q`).
-- **102 tests pass, none skipped.**
-- Tests cover data loading and cleaning, the CC-News loader, the classifier (ensemble, multi-label, batch), sentiment over time, unusual weeks, emotions (with a stand-in model so no download is needed), relationships, the knowledge graph and connections, and the full `NewsBot2System`. `tests/test_language_models.py` (26 tests) covers summaries and the BART fallback, ROUGE, the BBC News Summary loader, embeddings and their saved copy, semantic and keyword search, similar articles, query expansion, enhancement and insights – using small stand-in models, so BART and MiniLM aren't downloaded. `tests/test_conversation.py` (22 tests) and `tests/test_visualization.py` (8 tests, every chart in both versions), and `tests/test_topic_modeling.py` (15 tests: LDA and NMF on a three-theme corpus, names, coherence, optimal topic count, monthly and weekly trends, clusters vs categories, the HTML chart) covers intents and their accuracy, question details, follow-ups, two-part questions, every action, empty results and errors.
+- **117 tests pass, none skipped.**
+- Tests cover data loading and cleaning, the CC-News loader, the classifier (ensemble, multi-label, batch), sentiment over time, unusual weeks, emotions (with a stand-in model so no download is needed), relationships, the knowledge graph and connections, and the full `NewsBot2System`. `tests/test_language_models.py` (26 tests) covers summaries and the BART fallback, ROUGE, the BBC News Summary loader, embeddings and their saved copy, semantic and keyword search, similar articles, query expansion, enhancement and insights – using small stand-in models, so BART and MiniLM aren't downloaded. `tests/test_conversation.py` (22 tests) and `tests/test_visualization.py` (8 tests, every chart in both versions), and `tests/test_multilingual.py` (15 tests: detection, chunking, batching, routing through English, quality scores, comparison and cultural context with a stand-in translator), `tests/test_topic_modeling.py` (15 tests: LDA and NMF on a three-theme corpus, names, coherence, optimal topic count, monthly and weekly trends, clusters vs categories, the HTML chart) covers intents and their accuracy, question details, follow-ups, two-part questions, every action, empty results and errors.
 
 ---
 
@@ -428,5 +438,11 @@ TODO: results for multilingual.
 - "This week" is relative to a fixed date in historical data; narrow questions on a 2,000-article sample often return nothing (with a suggestion).
 - Follow-ups look back only one question and understand simple references only. Names must be spelled as in the articles, and are matched without regard to capitals ("apple" the fruit counts).
 - Summaries of several unrelated articles mostly describe one of them.
+
+**Multilingual**
+- Tone, names and topics for Spanish, German and Italian come from machine translations, so translation errors carry through.
+- Only the first ~2,500 characters of each article are translated, and only 100 articles per language are compared (time).
+- Back-translation can look good even when the English is wrong (a mistake that reverses cleanly); BLEU punishes correct rewording.
+- "Needs context" depends on what the English sample happens to cover.
 
 TODO: limitations of the remaining modules.

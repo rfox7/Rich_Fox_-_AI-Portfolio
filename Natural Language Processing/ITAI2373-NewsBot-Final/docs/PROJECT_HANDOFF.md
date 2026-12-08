@@ -40,7 +40,7 @@ You are helping **Sergio Sanchez** (teammate of Richard "Rich" Fox) finish a col
 - **Running locally** (VS Code/Jupyter): install into the kernel with `%pip install -r ../requirements.txt`, then `import sys; !{sys.executable} -m spacy download en_core_web_sm`, then restart the kernel.
 - **"Unauthenticated requests to the HF Hub" warning:** harmless; the team chose not to set an HF token.
 - **Transformers v5 (what Colab installs) removed `pipeline("summarization")` and `pipeline("translation")`.** Load seq2seq models with `AutoTokenizer` + `AutoModelForSeq2SeqLM` and call `model.generate()` – see `src/language_models/summarizer.py`. **This matters for the MarianMT translator in Module C.**
-- **Tests:** `!python -m pytest -q` (Colab) or `pytest`. Currently **102 passed**.
+- **Tests:** `!python -m pytest -q` (Colab) or `pytest`. Currently **117 passed**.
 
 ---
 
@@ -80,7 +80,7 @@ ITAI2373-NewsBot-Final/
 │   ├── data_processing/          data_validator.py (BBC + CC-News loaders), text_preprocessor.py, feature_extractor.py
 │   ├── analysis/                 classifier.py, sentiment_analyzer.py, ner_extractor.py, topic_modeler.py (TODO)
 │   ├── language_models/          summarizer.py, embeddings.py, generator.py        (done; clustering/gaps optional TODO)
-│   ├── multilingual/             language_detector.py, translator.py, cross_lingual_analyzer.py (all TODO)
+│   ├── multilingual/             language_detector.py, translator.py, cross_lingual_analyzer.py (done; story coverage optional TODO)
 │   ├── conversation/             intent_classifier.py, intent_examples.py, query_processor.py, response_generator.py (done)
 │   └── utils/                    logger.py, visualization.py, evaluation.py, export.py
 ├── notebooks/                    01_Data_Exploration … 07_System_Integration (setup cell + sections + Analysis cell)
@@ -164,11 +164,11 @@ ITAI2373-NewsBot-Final/
 ### Module B – remaining
 - Optional: `cluster_similar_content` (KMeans on embeddings), `detect_information_gaps`.
 
-### Module C – Multilingual (`src/multilingual/`, notebook 05, GPU) – 20 pts
-- `language_detector.py`: langdetect with confidence (`DetectorFactory.seed = 0`).
-- `translator.py`: Helsinki-NLP MarianMT – **load with `AutoModelForSeq2SeqLM`, not `pipeline("translation")` (removed in Transformers v5)** (`opus-mt-es-en`, `opus-mt-de-en`, `opus-mt-it-en`), chunk long text, back-translation quality check.
-- `cross_lingual_analyzer.py`: compare languages (counts, sentiment on translations, entities, topics), cultural context.
-- Once translation works, sentiment/emotions/entities can be run on the Spanish/German/Italian articles.
+### Module C – Multilingual (`src/multilingual/`, notebook 05, GPU) – code done Dec 7, 2026; notebook run pending
+- `language_detector.py` (Sergio's first version + `detection_report`, 50-char reliability rule, no rule-based fallback).
+- `translator.py`: MarianMT via `AutoModelForSeq2SeqLM`; `translate_text`, `translate_batch` (chunks of whole sentences ≤ 400 tokens, shared GPU batches, routes through English if no direct model), `assess_translation_quality` / `assess_quality_batch` (back-translation; BLEU, chrF via sacrebleu; similarity via `paraphrase-multilingual-MiniLM-L12-v2`), `quality_report`.
+- `cross_lingual_analyzer.py`: `analyze_cross_lingual` (per language: count, tone on English version, top names, top topics from one shared NMF model), `build_reference` + `extract_cultural_context` (names English news rarely mentions; Wikipedia explanations checked for relevance).
+- Notebook 05: detection accuracy on 8,000 CC-News articles (whole vs headline), 100 translated articles per language, quality on 30 per language, comparison table + charts, cultural-context examples. **Next step:** run it (T4, ~30–40 min), then write its Analysis.
 
 ### Module D – Conversation (`src/conversation/`, notebook 06) – done Dec 4, 2026 (run twice; Analysis written)
 - `intent_classifier.py`: TF-IDF + LR on `intent_examples.TRAIN_EXAMPLES` (20 per intent); keyword rules when confidence < 0.40. **89.6% on 48 unseen test questions** (CV on training 55%). `extract_query_entities`: category, sentiment, timeframe, names (spaCy + graph names), topic, sort.

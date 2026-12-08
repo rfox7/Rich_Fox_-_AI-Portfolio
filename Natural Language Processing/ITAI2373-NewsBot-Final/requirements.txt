@@ -25,6 +25,8 @@ transformers>=4.40
 torch>=2.1
 sentence-transformers>=2.7
 sentencepiece>=0.2    # needed by MarianMT translation models
+sacremoses>=0.1       # MarianMT tokenizer helper
+sacrebleu>=2.3        # BLEU / chrF translation quality
 rouge-score>=0.1.2
 
 # Multilingual

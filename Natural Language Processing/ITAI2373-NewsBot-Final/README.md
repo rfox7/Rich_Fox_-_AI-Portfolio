@@ -18,7 +18,7 @@ NewsBot 2.0 builds on our [midterm NewsBot](../../ITAI2373-NewsBot-Midterm) (95.
 |---|---|---|
 | **A. Content analysis** | Category with confidence and explanation, tone and emotions over time, unusual news weeks, people/companies/places and how they connect, topics | Classification ✅ (ensemble, multi-label, batch), sentiment over time ✅, emotions ✅, unusual weeks ✅, relationships + knowledge graph ✅, topics ✅ (LDA + NMF, best topic count by coherence, clusters vs categories, topics over time, interactive charts) |
 | **B. Language understanding** | Article summaries, search by meaning, added context and insights | Summaries ✅ (extractive + BART, 3 lengths, headlines, multi-article), ROUGE on 2 reference sets ✅, semantic search ✅, query expansion ✅, article enhancement + insights ✅ |
-| **C. Multilingual** | Detect language, translate, compare coverage across languages | TODO |
+| **C. Multilingual** | Detect language, translate, compare coverage across languages | Language detection ✅ (with confidence and a reliable flag), translation ✅ (MarianMT, long articles in chunks), back-translation quality scores ✅, cross-language comparison ✅, cultural context ✅ (code done; results after notebook 05 is run) |
 | **D. Conversation** | Ask questions like "Show me positive tech news from this week" | Intent classifier ✅ (6 intents), question details ✅ (category, tone, time period, names, topic), follow-ups ✅, two-part questions ✅, reply templates ✅ |
 
 ---
@@ -147,7 +147,7 @@ BBC News Summary is the same 2004–2005 BBC collection as our classification da
 | Semantic search | 2,225 BBC articles encoded in 19 s. "Athletes failing drug tests" and "video game consoles" find 5/5 relevant stories; "people losing their jobs" finds job-loss stories that keyword search misses (keyword search returns a tennis match and phone recycling). All 5 articles most like an iPod story are about Apple or portable music |
 | Query expansion | Related words come from the articles' own vocabulary (film → movie, cinema, screenplay; election → voting, voters, ballot). After fixing the first version (duplicate words, wrong-sense WordNet synonyms), expansion never lowered results and helped a little (e.g. internet keyword search: share of top 10 in the right category 0.8 → 0.9). The gains are small because semantic search already understands related words |
 | Article enhancement and insights | Related articles, tone vs. category (e.g. an iPod launch story is more positive than 94% of Tech articles) and correct Wikipedia background (Liam Fox, Michael Howard). Insights on English CC-News found the same low month as notebook 02 (January 2017) |
-| Multilingual | TODO |
+| Multilingual | Code finished and tested; detection accuracy, translation quality per language and the cross-language comparison come from running notebook 05 |
 | Conversation | **Intent accuracy 89.6%** (43 of 48) on test questions the model never saw (TF-IDF + Logistic Regression on 120 example questions; 87.5% from the model alone, the rest from keyword rules when it's unsure). Compare and explain 100%, analyze weakest (75%). Cross-validation on the training questions is only 55%, so the score depends a lot on how questions are worded. In an 11-question example conversation, follow-ups ("What about last month?", "Only the negative ones") and a two-part question ("Summarize tech news and compare it with business") were understood correctly. Weakest link: the predicted CC-News categories (a Delhi police raid filed under Tech) |
 
 ---
@@ -174,7 +174,8 @@ Full details: [docs/individual_contributions.md](docs/individual_contributions.m
 - One website can dominate a week or month of the sample (e.g. all of March 2017's English articles come from one week, mostly one site).
 
 **Models**
-- Sentiment (VADER) and emotions only work on English. Spanish, German and Italian need translating first.
+- Sentiment (VADER) and emotions only work on English, so Spanish, German and Italian articles are measured on their MarianMT translations; translation mistakes carry into the tone and names.
+- Only the first ~2,500 characters of each article are translated (to keep the notebook under ~10 minutes of translation).
 - VADER is a general-purpose word list, so everyday news words like "win" and "support" push scores positive.
 - The emotion model was trained on short texts, not news, and reads only the first 5 sentences of each article. Its "surprise" scores are weak.
 - spaCy's small English model sometimes gets the entity type wrong (it labelled Twitter, Instagram and Tamil Nadu as people, and a lone surname as an organization), and relationships are only found between named entities.
@@ -209,5 +210,6 @@ TODO: limitations of the remaining modules, future improvements.
 - Midterm NewsBot (Sanchez & Fox, October 2026) and the ITAI 2373 starter materials
 - Datasets: BBC News Classification (Kaggle); Multilingual CC-News (intfloat/multilingual_cc_news on Hugging Face, built from Common Crawl news)
 - Reference summaries: BBC News Summary (Kaggle, pariza); CNN/DailyMail 3.0.0 (abisee/cnn_dailymail on Hugging Face)
+- Translation: Helsinki-NLP MarianMT (`opus-mt-{es,de,it}-en` and back), `paraphrase-multilingual-MiniLM-L12-v2`, langdetect, sacrebleu
 - Models and libraries: scikit-learn, NLTK (VADER sentiment, WordNet), spaCy `en_core_web_sm`, Hugging Face `j-hartmann/emotion-english-distilroberta-base`, `facebook/bart-large-cnn`, `sentence-transformers/all-MiniLM-L6-v2`, rouge-score, Wikipedia REST API, networkx, pandas, matplotlib
 - AI assistants (Claude) were used, as the course allows, to set up the project structure, move midterm code into modules, write and test several of the new features, and help debug. The full list is in [docs/individual_contributions.md](docs/individual_contributions.md). All results come from running the code.

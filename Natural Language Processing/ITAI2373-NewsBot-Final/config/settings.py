@@ -123,6 +123,13 @@ SUPPORTED_LANGUAGES = ["en", "es", "de", "it"]  # all from Multilingual CC-News
 DEFAULT_TARGET_LANGUAGE = "en"
 # MarianMT model name pattern, e.g. Helsinki-NLP/opus-mt-es-en
 TRANSLATION_MODEL_PATTERN = "Helsinki-NLP/opus-mt-{src}-{tgt}"
+TRANSLATION_MAX_TOKENS_PER_CHUNK = 400  # MarianMT reads ~512 tokens; long articles are split into chunks
+TRANSLATION_BATCH_SIZE = 16             # chunks per GPU batch
+TRANSLATION_MAX_CHARS = 2500            # translate only the first ~2,500 characters of long articles
+                                        # (None = all; full articles take much longer)
+MULTILINGUAL_EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+LANGUAGE_MIN_RELIABLE_CHARS = 50        # shorter texts are flagged as unreliable
+LANGUAGE_MIN_CONFIDENCE = 0.80
 
 # ---------------------------------------------------------------------------
 # Conversation
