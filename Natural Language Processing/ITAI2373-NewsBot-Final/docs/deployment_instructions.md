@@ -12,6 +12,6 @@ The project PDF asks for this file in the portfolio repo. Full steps are in [dep
 1. `pip install -r requirements.txt`
 2. `python -m spacy download en_core_web_sm`
 3. Put `BBC News Train.csv` in `data/raw/`
-4. `pytest` (expect 121 passed), then open the notebooks
+4. `pytest` (expect 123 passed), then open the notebooks
 
 **Web app (bonus):** TODO - live URL and how to run it locally.

@@ -29,7 +29,7 @@
    - **04** – summaries, search by meaning, related words, added context
    - **06** – asking NewsBot questions
    - **03** – the main topics and how they change over time
-   - **05** – Spanish, German and Italian news: detect, translate, compare
+   - **05** – Spanish, German and Italian news: detect, translate, compare, and find the same story in each language
    - **07** – *(TODO)* the full system
 3. For notebooks 02 and 04, switch to a GPU first: **Runtime → Change runtime type → T4 GPU**. It's free and makes the AI models much faster.
    - Notebook 04 also asks for the **BBC News Summary** zip. Download it from [Kaggle](https://www.kaggle.com/datasets/pariza/bbc-news-summary) (Download button, top right) and choose it when asked.

@@ -276,3 +276,65 @@ def test_tidy_names():
     assert tidy("Bastionstraße 6, 40213 Düsseldorf") == ""
     assert tidy("CONGRESS") == "Congress" and tidy("CDU") == "CDU"
     assert tidy("North Rhine-Westphalia") == "North Rhine-Westphalia"
+
+
+# ---------------------------------------------------------------------------
+# The same story in different languages
+# ---------------------------------------------------------------------------
+TOPIC_WORDS = {"papa": 0, "papst": 0, "pope": 0, "fútbol": 1, "fußball": 1, "football": 1,
+               "banco": 2, "bank": 2}
+
+
+def topic_embed(texts):
+    """Stand-in multilingual model: a text points at the topic of its keyword."""
+    out = []
+    for t in texts:
+        v = np.full(4, 0.05)
+        for word, k in TOPIC_WORDS.items():
+            if word in t.lower():
+                v[k] = 1.0
+        if v.max() < 1:
+            v[3] = 1.0                      # no known topic
+        out.append(v / np.linalg.norm(v))
+    return np.array(out)
+
+
+@pytest.fixture
+def stories():
+    rows = [
+        ("en", "Pope visits Cuba", "The Pope met leaders in Havana and London.", "the pope met leaders in Havana and London.", "2016-01-01"),
+        ("es", "El Papa visita Cuba", "El Papa llegó a La Habana.", "The Pope arrived in Havana with Pedro Sanchez, a terrible crisis.", "2016-01-02"),
+        ("de", "Papst besucht Kuba", "Der Papst ist in Havanna.", "The Pope is in Havana and Madrid.", "2016-01-01"),
+        ("en", "Football final tonight", "Fans wait for the football final.", "Fans wait for the great football final.", "2016-03-01"),
+        ("es", "Final de fútbol", "La final de fútbol es hoy.", "The football final is today, wonderful.", "2016-03-01"),
+        ("en", "Bank raises rates", "The bank raised rates.", "The bank raised rates.", "2016-05-01"),
+        ("es", "El banco sube tasas", "El banco subió las tasas.", "The bank raised the rates.", "2016-05-20"),  # too late
+    ]
+    return pd.DataFrame(rows, columns=["language", "title", "text", "text_en", "date"]).assign(source="site")
+
+
+def test_story_coverage_finds_shared_stories(stories, monkeypatch):
+    an = CrossLingualAnalyzer(entity_mapper=FakeMapper())
+    monkeypatch.setattr(an, "_embed", topic_embed)
+    result = an.compare_story_coverage(stories, max_days=3)
+    table = result["table"]
+    assert table["story"].tolist() == ["Pope visits Cuba", "Football final tonight"]   # bank: 19 days apart
+    assert table.loc[0, "languages"] == "en, de, es"
+    pope = result["stories"][0]
+    assert list(pope["coverage"].index) == ["en", "de", "es"]
+    assert pope["coverage"].loc["es", "tone"] < pope["coverage"].loc["en", "tone"]
+    assert pope["only_in"]["es"] == ["Pedro Sanchez"] and pope["only_in"]["de"] == ["Madrid"]
+    assert pope["tone_range"] > 0
+    # without the date window the bank story counts too
+    assert len(an.compare_story_coverage(stories, max_days=None)["stories"]) == 3
+
+
+def test_story_coverage_with_a_query(stories, monkeypatch):
+    an = CrossLingualAnalyzer(entity_mapper=FakeMapper())
+    monkeypatch.setattr(an, "_embed", topic_embed)
+    result = an.compare_story_coverage(stories, query="football")
+    cov = result["stories"][0]["coverage"]
+    assert result["stories"][0]["story"] == "football"
+    assert set(cov.index) == {"en", "es"}                  # no German football article
+    assert cov["headline_en"].tolist() == ["Football final tonight", "Final de fútbol"]
+    assert an.compare_story_coverage(stories, query="weather report")["stories"] == []

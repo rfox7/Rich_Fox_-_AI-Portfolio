@@ -183,10 +183,157 @@ class CrossLingualAnalyzer:
         return {"summary": pd.DataFrame(rows).set_index("language"),
                 "topic_shares": topic_by_lang, "entities": entity_counts}
 
-    def compare_story_coverage(self, df, query: str) -> dict:
-        """TODO (optional): Find the same story in each language (multilingual embeddings
-        such as 'paraphrase-multilingual-MiniLM-L12-v2') and compare tone and focus."""
-        raise NotImplementedError("TODO: story coverage comparison")
+    # ------------------------------------------------------------------
+    # The same story in different languages
+    # ------------------------------------------------------------------
+    def _embed(self, texts) -> np.ndarray:
+        """Multilingual sentence embeddings (normalized). Uses the translator's model
+        when there is one, so it's loaded only once."""
+        if self.translator is not None and hasattr(self.translator, "_embed"):
+            return self.translator._embed(list(texts))
+        if getattr(self, "_embedder", None) is None:
+            from sentence_transformers import SentenceTransformer
+            self._embedder = SentenceTransformer(settings.MULTILINGUAL_EMBEDDING_MODEL)
+        return np.asarray(self._embedder.encode(list(texts), normalize_embeddings=True,
+                                                convert_to_numpy=True))
+
+    @staticmethod
+    def _story_text(df, title_col, text_col, chars=400) -> list:
+        """Headline + start of the article: what the story is about, short enough for
+        the embedding model (it reads about 128 tokens)."""
+        titles = df[title_col].fillna("").astype(str) if title_col in df.columns else ""
+        body = df[text_col].fillna("").astype(str).str.slice(0, chars)
+        return (titles + ". " + body).str.strip(" .").tolist() if title_col in df.columns else body.tolist()
+
+    def compare_story_coverage(self, df, query: str = None, anchor_language: str = "en",
+                               language_col: str = "language", text_col: str = "text",
+                               title_col: str = "title", date_col: str = "date",
+                               english_col: str = "text_en", min_similarity: float = 0.6,
+                               query_min_similarity: float = 0.35, max_days: int = 3,
+                               min_languages: int = 2, n_stories: int = 5) -> dict:
+        """Find the same story in different languages and compare how each covers it.
+
+        Articles are matched on their ORIGINAL text with a multilingual embedding model
+        ('paraphrase-multilingual-MiniLM-L12-v2' puts "Der Papst besucht Kuba" and "The
+        Pope visits Cuba" close together), so nothing has to be translated to find
+        matches. Only the matched articles are translated, to compare them.
+
+        Two ways to use it:
+            - query="pope visits Cuba": the best match in each language for that topic.
+            - query=None: stories that ``anchor_language`` articles share with other
+              languages - for each anchor article, the closest article in each other
+              language published within ``max_days`` days (similarity >= min_similarity).
+
+        For each story and language: headline (in English), website, date, how close it
+        is to the story, tone (VADER on the English version) and the names it mentions.
+        Names every version mentions are "shared"; names only one language mentions show
+        what that language adds or focuses on.
+
+        Returns:
+            {"stories": [{"story", "coverage": DataFrame (one row per language),
+                          "shared_names", "only_in": {language: names}, "tone_range"}],
+             "table": one row per story (languages, average similarity, tone per language)}
+        """
+        df = df.reset_index(drop=True)
+        if language_col not in df.columns:
+            raise ValueError(f"No '{language_col}' column")
+        emb = self._embed(self._story_text(df, title_col, text_col))
+        langs = df[language_col].to_numpy()
+        dates = None
+        if date_col in df.columns and max_days is not None:
+            d = pd.to_datetime(df[date_col], errors="coerce", utc=True, format="mixed")
+            dates = (d - pd.Timestamp("1970-01-01", tz="UTC")).dt.total_seconds().to_numpy() / 86400
+
+        groups = []          # (story label, {language: (row index, similarity)})
+        if query:
+            q = self._embed([query])[0]
+            sims = emb @ q
+            match = {}
+            for lang in pd.unique(langs):
+                idx = np.where(langs == lang)[0]
+                best = idx[np.argmax(sims[idx])]
+                if sims[best] >= query_min_similarity:
+                    match[lang] = (int(best), float(sims[best]))
+            if match:
+                groups.append((query, match))
+        else:
+            anchors = np.where(langs == anchor_language)[0]
+            by_lang = {lang: np.where(langs == lang)[0] for lang in pd.unique(langs) if lang != anchor_language}
+            for anchor in anchors:
+                match = {anchor_language: (int(anchor), 1.0)}
+                for lang, idx in by_lang.items():
+                    if dates is not None and not np.isnan(dates[anchor]):
+                        idx = idx[np.abs(dates[idx] - dates[anchor]) <= max_days]
+                    if not len(idx):
+                        continue
+                    sims = emb[idx] @ emb[anchor]
+                    best = int(np.argmax(sims))
+                    if sims[best] >= min_similarity:
+                        match[lang] = (int(idx[best]), float(sims[best]))
+                if len(match) >= min_languages:
+                    groups.append((None, match))
+            # strongest matches first; each foreign article belongs to one story only
+            groups.sort(key=lambda g: -np.mean([s for l, (_, s) in g[1].items() if l != anchor_language]))
+            used, kept = set(), []
+            for label, match in groups:
+                rows = {i for i, _ in match.values()}
+                if rows & used:
+                    continue
+                used |= rows
+                kept.append((label, match))
+                if len(kept) == n_stories:
+                    break
+            groups = kept
+
+        if not groups:
+            return {"stories": [], "table": pd.DataFrame()}
+
+        # Translate (if needed) only the matched articles, then tone and names
+        rows = sorted({i for _, m in groups for i, _ in m.values()})
+        part = df.loc[rows]
+        english = self.english_texts(part, language_col, text_col, english_col)
+        if title_col in part.columns:
+            titles_en = part[title_col].fillna("").astype(str).copy()
+            if self.translator is not None:
+                for lang, sub in part.groupby(language_col):
+                    if lang != "en":
+                        titles_en.loc[sub.index] = self.translator.translate_batch(
+                            sub[title_col].fillna("").astype(str).tolist(), lang)
+        else:
+            titles_en = english.str.slice(0, 100)
+        if self.sentiment is None:
+            from src.analysis.sentiment_analyzer import SentimentEvolutionTracker
+            self.sentiment = SentimentEvolutionTracker()
+        tone = {i: self.sentiment.analyze_article_sentiment(english[i])["compound"] for i in rows}
+        names = dict(zip(rows, ({n for n, _ in s} for s in self._entities(english[rows]))))
+
+        stories, table = [], []
+        for label, match in groups:
+            order = sorted(match, key=lambda l: (l != anchor_language, l))
+            coverage = pd.DataFrame([{
+                "language": lang,
+                "headline_en": titles_en[i],
+                "source": df.at[i, "source"] if "source" in df.columns else None,
+                "date": df.at[i, date_col] if date_col in df.columns else None,
+                "similarity": round(sim, 3),
+                "tone": round(float(tone[i]), 3),
+                "names": ", ".join(sorted(names[i])[:8]),
+            } for lang in order for i, sim in [match[lang]]]).set_index("language")
+            sets = {lang: names[match[lang][0]] for lang in order}
+            shared = set.intersection(*sets.values()) if sets else set()
+            only_in = {lang: sorted(s - set().union(*(o for l, o in sets.items() if l != lang)))
+                       for lang, s in sets.items()}
+            story = label or coverage["headline_en"].iloc[0]
+            tones = coverage["tone"]
+            stories.append({"story": story, "coverage": coverage, "shared_names": sorted(shared),
+                             "only_in": only_in,
+                             "tone_range": round(float(tones.max() - tones.min()), 3)})
+            others = coverage.drop(index=anchor_language, errors="ignore")["similarity"]
+            table.append({"story": story, "languages": ", ".join(order),
+                          "avg_similarity": round(float(others.mean()), 3) if len(others) else None,
+                          **{f"tone_{lang}": coverage.at[lang, "tone"] for lang in order},
+                          "shared_names": ", ".join(sorted(shared)[:5])})
+        return {"stories": stories, "table": pd.DataFrame(table)}
 
     # ------------------------------------------------------------------
     # Cultural context
