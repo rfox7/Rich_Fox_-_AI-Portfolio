@@ -144,7 +144,7 @@ English, Spanish, German and Italian news is loaded. French was planned but isn'
 |---|---|
 | A pop-up says **"Failed to fetch"** | A connection problem between your browser and Colab, not NewsBot. Usually harmless; if it keeps happening, turn off ad blockers for Colab or try an incognito window. |
 | **"No module named …"** when running on your own computer | Install the packages first: run `%pip install -r ../requirements.txt` in a notebook cell, then restart the notebook. |
-| Error about a missing feature that should exist (e.g. `has no attribute 'score_articles'`) | Colab is using an old copy of the code. Use **Runtime → Disconnect and delete runtime** and run again from the top. |
+| Error about a missing feature that should exist (e.g. `has no attribute 'score_articles'`, `cannot import name …`, `unexpected keyword argument …`) | Colab is using an old copy of the code. The first cell now downloads the latest code when the runtime is still connected, and stops with **"Newer code was pulled…"** if the old code is already loaded: then use **Runtime → Restart session** and **Run all**. If it still happens, use **Runtime → Disconnect and delete runtime** and run again from the top. |
 | **"Can't find BBC News Train.csv"** | Run the first cell again and choose the file when it asks. |
 | A warning about **unauthenticated requests to the HF Hub** | Harmless. It only means downloads aren't logged in to Hugging Face. |
 | **"Can't find …bbc-news-summary.zip"** (notebook 04) | Run the cell again and choose the zip you downloaded from Kaggle. |
