@@ -63,7 +63,9 @@ class IntelligentSummarizer:
         >>> summ.generate_headline(article_text)
     """
 
-    def __init__(self, model_name: str = settings.SUMMARIZER_MODEL, use_transformer: bool = True):
+    def __init__(self, model_name: str = settings.SUMMARIZER_MODEL, use_transformer: bool = True,
+                 device: str = None):
+        self._device = device   # "cpu" / "cuda"; None = GPU if there is one
         self.model_name = model_name
         self.use_transformer = use_transformer
         self.tokenizer = None
@@ -84,7 +86,7 @@ class IntelligentSummarizer:
             import torch
             from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
-            self.device = "cuda" if torch.cuda.is_available() else "cpu"
+            self.device = self._device or ("cuda" if torch.cuda.is_available() else "cpu")
             logger.info("Loading %s on %s (first time downloads ~1.6 GB)...",
                         self.model_name, self.device)
             self.tokenizer = AutoTokenizer.from_pretrained(self.model_name)

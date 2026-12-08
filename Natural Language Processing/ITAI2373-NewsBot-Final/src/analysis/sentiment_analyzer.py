@@ -58,7 +58,8 @@ class SentimentEvolutionTracker:
             import torch
             from transformers import pipeline
 
-            device = 0 if torch.cuda.is_available() else -1
+            wanted = getattr(self, "device", None)   # "cpu" / "cuda"; None = GPU if there is one
+            device = (0 if torch.cuda.is_available() else -1) if wanted is None else (-1 if wanted == "cpu" else 0)
             logger.info("Loading emotion model %s on %s", settings.EMOTION_MODEL,
                         "GPU" if device == 0 else "CPU")
             self._emotion_pipe = pipeline("text-classification", model=settings.EMOTION_MODEL,

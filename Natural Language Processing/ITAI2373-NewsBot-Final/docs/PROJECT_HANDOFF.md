@@ -40,7 +40,7 @@ You are helping **Sergio Sanchez** (teammate of Richard "Rich" Fox) finish a col
 - **Running locally** (VS Code/Jupyter): install into the kernel with `%pip install -r ../requirements.txt`, then `import sys; !{sys.executable} -m spacy download en_core_web_sm`, then restart the kernel.
 - **"Unauthenticated requests to the HF Hub" warning:** harmless; the team chose not to set an HF token.
 - **Transformers v5 (what Colab installs) removed `pipeline("summarization")` and `pipeline("translation")`.** Load seq2seq models with `AutoTokenizer` + `AutoModelForSeq2SeqLM` and call `model.generate()` – see `src/language_models/summarizer.py`. **This matters for the MarianMT translator in Module C.**
-- **Tests:** `!python -m pytest -q` (Colab) or `pytest`. Currently **123 passed**.
+- **Tests:** `!python -m pytest -q` (Colab) or `pytest`. Currently **134 passed**.
 
 ---
 
@@ -76,13 +76,13 @@ You are helping **Sergio Sanchez** (teammate of Richard "Rich" Fox) finish a col
 ITAI2373-NewsBot-Final/
 ├── config/settings.py            all settings (paths, models, thresholds, aliases)
 ├── src/
-│   ├── newsbot_system.py         NewsBot2System – runs every finished module; skips unfinished ones
+│   ├── newsbot_system.py         NewsBot2System – every module wired in; analyze, batch, report, chat, timing
 │   ├── data_processing/          data_validator.py (BBC + CC-News loaders), text_preprocessor.py, feature_extractor.py
 │   ├── analysis/                 classifier.py, sentiment_analyzer.py, ner_extractor.py, topic_modeler.py (TODO)
 │   ├── language_models/          summarizer.py, embeddings.py, generator.py        (done; clustering/gaps optional TODO)
 │   ├── multilingual/             language_detector.py, translator.py, cross_lingual_analyzer.py (done)
 │   ├── conversation/             intent_classifier.py, intent_examples.py, query_processor.py, response_generator.py (done)
-│   └── utils/                    logger.py, visualization.py, evaluation.py, export.py
+│   └── utils/                    logger.py, visualization.py, evaluation.py, export.py, benchmark.py
 ├── notebooks/                    01_Data_Exploration … 07_System_Integration (setup cell + sections + Analysis cell)
 ├── tests/                        conftest.py, test_preprocessing.py, test_classification.py, test_ner.py,
 │                                 test_topic_modeling.py, test_integration.py, test_language_models.py
@@ -175,12 +175,17 @@ ITAI2373-NewsBot-Final/
 - `query_processor.py`: `QueryProcessor(articles, search_engine, summarizer, sentiment, graph, reference_date)`; follow-ups merge details with the last turn; `split_multi_part`; actions search/summarize/analyze/compare/explain/help. Notebook 06 answers from English CC-News (predicted categories), "today" = 2016-12-31.
 - `response_generator.py`: one template per action, helpful message when nothing is found.
 - **Run results:** follow-ups and the two-part question worked; Apple → iPhone, Tim Cook (CEO of); weak point = predicted CC-News categories. First-run bugs fixed: graph names that are ordinary words ("Tech", "WHO") matched questions; articles after "today" were included.
-- `NewsBot2System.query_processor` is not wired up yet (notebook 07 / integration).
+- Wired into `NewsBot2System` (Dec 8) – `process_query` answers from the collection given to `index_articles`.
 
 ### Integration and wrap-up
-- `newsbot_system.py`: wire in finished modules, `batch_analysis`, `generate_insights_report`; `utils/export.export_markdown_report`.
-- Notebook 07: end-to-end demo; run all notebooks in a fresh Colab.
-- Timing/performance numbers; more unit tests.
+- **Code done Dec 8, 2026** (on top of Sergio's first version of `NewsBot2System`, notebook 07 and `batch_analysis`):
+  - `newsbot_system.py`: every slot filled with the finished class; `components()`, `index_articles()`; `analyze_article()` fills every section with per-step timings and errors; `batch_analysis()` batches language detection, translation and summaries, then runs each article with a progress bar; `results_table()`; `generate_insights_report()` (JSON + Markdown + CSV + charts); `benchmark()`.
+  - `utils/export.py`: `export_markdown_report`, `report_to_markdown`, `export_csv`. `utils/benchmark.py`: `time_steps`, `compare_devices` (GPU vs CPU).
+  - `device` option added to the summarizer, search engine, translator and emotion model.
+  - Fix: the enhancer crashed on collections with an empty category column (CC-News); `index_articles` now fills it with predicted categories (`category_source = "predicted"`).
+  - `tests/test_integration.py`: 14 tests (every section filled, translation first, one failing step/article doesn't stop the rest, one translation batch per language, report + exports, conversation, timing incl. scaling, spaCy graph).
+- Notebook 07 rebuilt: train, index, 3 articles end to end (+ check every section is filled), 100-article batch (75 en + 25 es), insights report, conversation, GPU vs CPU timing. **Next: run it, write its Analysis, put the timing table in the technical doc.**
+- **Then: run all 7 notebooks in a fresh Colab session** and fix anything that breaks.
 - **Docs:** finish TODOs in README/technical doc/user guide; **executive summary** (business value, ROI, use cases, competitor comparison); demo videos; **reflective journal** (~3 pages); **slides** (15–20 with speaker notes, each member's part marked); individual contributions.
 - **Optional bonus:** web app (the midterm had a Gradio app), research extension.
 

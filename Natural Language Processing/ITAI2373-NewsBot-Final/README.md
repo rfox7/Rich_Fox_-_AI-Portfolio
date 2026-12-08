@@ -20,6 +20,7 @@ NewsBot 2.0 builds on our [midterm NewsBot](../../ITAI2373-NewsBot-Midterm) (95.
 | **B. Language understanding** | Article summaries, search by meaning, added context and insights | Summaries ✅ (extractive + BART, 3 lengths, headlines, multi-article), ROUGE on 2 reference sets ✅, semantic search ✅, query expansion ✅, article enhancement + insights ✅ |
 | **C. Multilingual** | Detect language, translate, compare coverage across languages | Language detection ✅ (with confidence and a reliable flag), translation ✅ (MarianMT, long articles in chunks), back-translation quality scores ✅, cross-language comparison ✅, cultural context ✅, the same story in different languages ✅ (`compare_story_coverage`: matched across languages with multilingual embeddings, then tone and names compared) |
 | **D. Conversation** | Ask questions like "Show me positive tech news from this week" | Intent classifier ✅ (6 intents), question details ✅ (category, tone, time period, names, topic), follow-ups ✅, two-part questions ✅, reply templates ✅ |
+| **Integration** | One system for everything: analyze one article or a batch, report on a collection, chat, export | `NewsBot2System` ✅ (every module wired in; articles in other languages translated first), batch analysis ✅ (progress bar, failures isolated), insights report ✅ (JSON + Markdown + CSV + charts), timing ✅ (GPU vs CPU) |
 
 ---
 
@@ -29,7 +30,7 @@ NewsBot 2.0 builds on our [midterm NewsBot](../../ITAI2373-NewsBot-Midterm) (95.
 ITAI2373-NewsBot-Final/
 ├── config/            settings.py (all settings), api_keys_template.txt
 ├── src/
-│   ├── newsbot_system.py      NewsBot2System - connects every module
+│   ├── newsbot_system.py      NewsBot2System - connects every module (analyze, batch, report, chat)
 │   ├── data_processing/       cleaning, TF-IDF features, data checks
 │   ├── analysis/              classifier, sentiment, NER, topic modeling
 │   ├── language_models/       summaries, embeddings/search, content enhancement
@@ -82,9 +83,13 @@ from src.data_processing.data_validator import load_bbc_dataset, DataValidator
 from src.newsbot_system import NewsBot2System
 
 df, _ = DataValidator().remove_duplicates(load_bbc_dataset())
-bot = NewsBot2System()
-bot.train_classifier(df)
+bot = NewsBot2System()                    # every module; big models load on first use
+bot.train_classifier(df)                  # categories + topics
+bot.index_articles(news_df)               # search, knowledge graph, conversation
 bot.analyze_article("Bank raises rates", "The central bank raised interest rates today...")
+records = bot.batch_analysis(news_df.head(100))
+report = bot.generate_insights_report(news_df, records)   # JSON + Markdown in data/results/
+bot.process_query("Show me positive tech news from this week")
 ```
 
 ---
@@ -149,6 +154,7 @@ BBC News Summary is the same 2004–2005 BBC collection as our classification da
 | Article enhancement and insights | Related articles, tone vs. category (e.g. an iPod launch story is more positive than 94% of Tech articles) and correct Wikipedia background (Liam Fox, Michael Howard). Insights on English CC-News found the same low month as notebook 02 (January 2017) |
 | Multilingual | **Language detection: 99.9% correct on 7,979 whole articles** (the 6 "misses" are articles in other languages filed under the wrong feed, e.g. Somali in the English feed); **92.2% on headlines alone**, where only 64% are flagged reliable, and the reliable ones are 97.8% correct. **Translation (MarianMT, back-translation on 30 articles per language): BLEU Spanish 58.0, Italian 55.6, German 45.4; meaning kept 0.96–0.97** (up from BLEU 24.6–39.8 in the first run, before the loop, dropped-text and accent fixes). **Spanish-language news is the most negative** (a third of articles) and has the most politics and crime; Italian is the most about sport (32%); each language mostly covers its own country. **Same story across languages:** matching on the original text found 8 real shared stories in 28 s (Carrie Fisher's death, the failed coup in Turkey, Pope Francis's encyclical…); the same event can be told very differently (the English Carrie Fisher piece is a tribute, the German one a death report, tone −0.01 vs −0.47) |
 | Conversation | **Intent accuracy 89.6%** (43 of 48) on test questions the model never saw (TF-IDF + Logistic Regression on 120 example questions; 87.5% from the model alone, the rest from keyword rules when it's unsure). Compare and explain 100%, analyze weakest (75%). Cross-validation on the training questions is only 55%, so the score depends a lot on how questions are worded. In an 11-question example conversation, follow-ups ("What about last month?", "Only the negative ones") and a two-part question ("Summarize tech news and compare it with business") were understood correctly. Weakest link: the predicted CC-News categories (a Delhi police raid filed under Tech) |
+| System integration and timing | *After notebook 07 runs: the 100-article batch, the insights report and the GPU vs CPU timing table.* |
 
 ---
 

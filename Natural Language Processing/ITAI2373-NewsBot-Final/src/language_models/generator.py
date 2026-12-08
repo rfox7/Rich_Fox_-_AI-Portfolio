@@ -178,8 +178,9 @@ class ContentEnhancer:
         pattern = re.compile(r"\b" + re.escape(name) + r"\b", re.IGNORECASE)
         hits = [i for i, t in enumerate(texts) if pattern.search(t)]
         info = {"corpus_articles": len(hits)}
-        if hits and "category" in docs.columns:
-            shares = docs.iloc[hits]["category"].value_counts(normalize=True)
+        shares = (docs.iloc[hits]["category"].value_counts(normalize=True)
+                  if hits and "category" in docs.columns else [])
+        if len(shares):
             info["main_category"] = shares.index[0]
             info["main_category_share"] = round(float(shares.iloc[0]), 2)
         return info

@@ -58,7 +58,8 @@ class SemanticSearchEngine:
         >>> search.expand_query("economy")   # 'economy inflation growth gdp ...'
     """
 
-    def __init__(self, model_name: str = settings.EMBEDDING_MODEL, model=None):
+    def __init__(self, model_name: str = settings.EMBEDDING_MODEL, model=None, device: str = None):
+        self.device = device           # "cpu" / "cuda"; None = GPU if there is one
         self.model_name = model_name
         self.model = model             # sentence_transformers.SentenceTransformer (loaded on first use)
         self.doc_embeddings = None     # numpy array (n_docs x dim), rows have length 1
@@ -77,7 +78,7 @@ class SemanticSearchEngine:
         if self.model is None:
             from sentence_transformers import SentenceTransformer
             logger.info("Loading %s...", self.model_name)
-            self.model = SentenceTransformer(self.model_name)
+            self.model = SentenceTransformer(self.model_name, device=self.device)
         return self.model
 
     def _encode(self, texts, batch_size: int = settings.EMBEDDING_BATCH_SIZE,

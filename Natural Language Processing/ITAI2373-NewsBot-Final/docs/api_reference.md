@@ -6,11 +6,26 @@
 
 | Method | Returns | Description |
 |---|---|---|
-| `train_classifier(df)` | dict | Trains the category classifier on a DataFrame with `title`, `content`, `category` |
-| `analyze_article(title, content)` | dict | Full analysis: classification, sentiment, entities, topics, summary, language, insights |
-| `process_query(user_query)` | str | Answers a plain-English question |
-| `batch_analysis(df)` | list | TODO |
-| `generate_insights_report(df, report_type)` | dict | TODO |
+`NewsBot2System(load_ner=True, use_transformers=True, n_topics=10, topic_method="nmf", device=None)` fills every slot with the finished class: `preprocessor`, `classifier`, `sentiment`, `entity_mapper`, `topic_modeler`, `summarizer`, `search_engine`, `enhancer`, `language_detector`, `translator`, `cross_lingual`, `intent_classifier`, `query_processor`. Big models load the first time they're used. `use_transformers=False` means extractive summaries and no emotions (fast, no downloads); `device="cpu"`/`"cuda"` forces a device.
+
+| Method | Returns | Description |
+|---|---|---|
+| `components()` | DataFrame | Each slot, its class and status (e.g. "needs index_articles()", "BART loads on first use") |
+| `train_classifier(df, run_cv=True)` | dict | Trains the category classifier on `title`, `content`, `category` and fits the topic model (named topics) |
+| `index_articles(df, cache_name=None, build_graph=True, reference_date=None)` | DataFrame | Loads the collection used by search, similar articles, insights and conversation: predicts categories when there are none (`category_source = "predicted"`), scores tone, encodes for search, builds the knowledge graph, hands it all to the query processor |
+| `analyze_article(title, content, summarize=True, translate=True, emotions=True, relationships=True, similar=True, cultural_context=True, enhance=False, language=None)` | dict | Every section in `SECTIONS`: `language`, `translation` (other languages, done first), `classification`, `sentiment`, `emotions`, `entities`, `relationships`, `topics` (named), `summary` + `summary_method`, `headline`, `similar_articles` (after `index_articles`), `cultural_context` (other languages), `enhancement` (Wikipedia, only with `enhance=True`), `insights`. Plus `timings` (seconds per step), `errors` (steps that failed) and `total_seconds` |
+| `batch_analysis(df, summarize=True, translate=True, emotions=False, relationships=False, similar=False, cultural_context=False, show_progress=True)` | list of dicts | Many articles: language detection, translation (one batch per language) and summaries in batches first, then each article with a progress bar. A failed article or step is recorded in its `error`/`errors`; the rest carry on |
+| `results_table(records)` | DataFrame | One row per analyzed article: language, English title, category, confidence, tone, emotion, main topic, key names, summary, seconds, error |
+| `generate_insights_report(df=None, records=None, report_type="comprehensive", name="insights_report", save=True, charts=True)` | dict | Collection report: overview, plain-English insights, categories, tone (overall, by category, by month), topics, most-mentioned names, the analyzed batch, charts. Saved as JSON + Markdown (+ batch CSV) in `data/results/`; paths in `saved_to`. `"brief"` = overview + insights |
+| `process_query(user_query)` | str | Answers a plain-English question about the indexed articles (needs `index_articles` first) |
+| `benchmark(df, n=100, steps=(...), translation_language=None, max_seconds_per_step=600)` | DataFrame | Times classification, NER, summary, translation and search on `n` articles (see `src.utils.benchmark`) |
+
+## `src.utils.benchmark`
+
+| Function | Returns | Description |
+|---|---|---|
+| `time_steps(bot, df, n=100, steps=STEPS, device=None, translation_language=None, max_seconds_per_step=600)` | DataFrame | Seconds and ms per article for each step on one device, with model-loading time separately. Slow steps are timed on fewer articles and scaled up (`scaled_from`) |
+| `compare_devices(bot, df, n=100, ...)` | DataFrame | GPU vs CPU side by side with the speed-up (CPU only if there's no GPU). Classification and NER run on the CPU either way |
 
 ## `src.data_processing.data_validator`
 
@@ -105,12 +120,14 @@ Every `plot_*` chart below except the confusion matrix and category bars takes *
 |---|---|---|
 | `classification_metrics(y_true, y_pred)` | dict | Accuracy, macro F1 and the per-category report |
 | `topic_diversity(topic_words)` | float | Share of unique words across topics (1.0 = no overlap) |
-| `export_json(results, name="analysis")` | str | Saves results to `data/results/<name>_<timestamp>.json`; returns the path |
+| `export_json(results, name="analysis", folder=None)` | str | Saves results to `data/results/<name>_<timestamp>.json`; returns the path |
+| `export_csv(table, name="results", folder=None)` | str | Saves a DataFrame or list of dicts to `data/results/<name>.csv` |
 | `rouge_scores(reference, summary, detail=False)` | dict | ROUGE-1/2/L F1 (stemmed). With `detail=True`, precision, recall and F1 for each |
 | `rouge_table(references, systems)` | DataFrame | Average ROUGE per method; `systems = {"name": [summaries...]}`; adds `avg_words` |
 | `intent_accuracy(examples, intent_classifier, return_details=False)` | float (or float, DataFrame) | Share of `(question, intent)` pairs predicted correctly; details = question, expected, predicted, confidence, method, correct |
 | `topic_coherence(topic_words, tokenized_texts, coherence="c_v")` | float | Average c_v coherence of the topics (gensim; 0–1, higher = words really appear together) |
-| `export_markdown_report` | – | TODO |
+| `export_markdown_report(results, name="report", folder=None)` | str | Saves a report as readable Markdown, `data/results/<name>.md`: headings, bullet insights, tables, links to the charts saved next to it. Sections it doesn't know are written as tables or lists |
+| `report_to_markdown(report)` | str | The Markdown text itself |
 
 ## `src.language_models.summarizer.IntelligentSummarizer`
 

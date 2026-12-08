@@ -73,13 +73,13 @@ class Translator:
     """
 
     def __init__(self, target_language: str = settings.DEFAULT_TARGET_LANGUAGE,
-                 max_chars: int = settings.TRANSLATION_MAX_CHARS, embedder=None):
+                 max_chars: int = settings.TRANSLATION_MAX_CHARS, embedder=None, device: str = None):
         self.target_language = target_language
         self.max_chars = max_chars
         self._models = {}      # cache: (src, tgt) -> (tokenizer, model)
         self._missing = set()  # language pairs with no MarianMT model
         self.embedder = embedder  # multilingual SentenceTransformer, loaded on first use
-        self.device = None
+        self.device = device   # "cpu" / "cuda"; None = GPU if there is one
         self.repaired_chunks = 0  # chunks re-translated because the first try ran away
 
     # ------------------------------------------------------------------

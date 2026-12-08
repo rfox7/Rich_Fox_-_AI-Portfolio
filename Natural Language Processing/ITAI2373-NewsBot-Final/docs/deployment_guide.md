@@ -20,7 +20,7 @@
    | 04 Language Models | **T4 GPU** (BART summaries, embeddings) |
    | 05 Multilingual | **T4 GPU** (translation; ~40–55 min in a fresh session: loading 4 languages of CC-News took 28–43 min, translation and scoring ~8 min; ~10 min on a rerun in the same runtime. The first cell now pulls the latest code when the runtime is still connected, and asks for a session restart if old code is already loaded) |
    | 06 Conversational Interface | **T4 GPU** (summaries, search vectors) |
-   | 07 | TODO |
+   | 07 System Integration | **T4 GPU** (~35–45 min fresh: ~10 min loading English + Spanish CC-News, ~10 min for the CPU timings) |
 
 3. Run the first cell. It clones the repo, installs `requirements.txt`, downloads the spaCy English model, and asks you to choose `BBC News Train.csv` from your computer.
 4. **Runtime → Run all.**
@@ -72,7 +72,7 @@ Never put a real key in a notebook or any file in the repo.
 pytest
 ```
 
-Expected: **123 passed**. In Colab: `!python -m pytest -q` after the setup cell.
+Expected: **134 passed**. In Colab: `!python -m pytest -q` after the setup cell.
 
 ## 7. Web app (bonus)
 

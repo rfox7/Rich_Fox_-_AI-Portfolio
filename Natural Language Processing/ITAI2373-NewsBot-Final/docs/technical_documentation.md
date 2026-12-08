@@ -48,13 +48,13 @@ It grows out of our midterm NewsBot, which classified BBC News articles with 95.
           └─────────────────────┼─────────────────────┘
                                 ▼
             ┌─────────────────────────────┐
-            │ NewsBot2System              │  runs every finished module on an
-            │ (src/newsbot_system.py)     │  article; skips unfinished ones
+            │ NewsBot2System              │  every module in one object: analyze
+            │ (src/newsbot_system.py)     │  one article or a batch, report, chat
             └──────────────┬──────────────┘
                            ▼
             ┌─────────────────────────────┐
             │ utils: charts, evaluation,  │
-            │ export, logging             │
+            │ export (JSON/MD/CSV), timing│
             └─────────────────────────────┘
 ```
 
@@ -160,6 +160,13 @@ The Kaggle zip holds every file twice (two nested copies), so the loader keeps o
 | **Compare languages on the English versions** (tone, names, one shared topic model) | VADER, spaCy `en_core_web_sm` and the topic model are English tools; one shared topic model lets topic shares be compared directly. |
 | **"Needs context" = English news rarely mentions the name** (fewer than 2 of 2,000 English articles) | A data-driven test of what an English reader is unlikely to know, instead of a hand-made list. Wikipedia explanations are kept only if they're close in meaning to the article. |
 | **Tone compared within the same category** | Politics is more negative than Sport overall, so "more negative than 80% of Politics articles" means more than comparing with all news. |
+| **One `NewsBot2System` object holds every module; big models load on first use** | Starting the system is quick, and a notebook that never summarizes never downloads BART. `components()` shows what is ready. |
+| **Each analysis step runs separately, with its time and any error recorded** | One failing step (say, Wikipedia is unreachable) leaves the rest of the article's analysis intact, and the timings come for free. |
+| **Other languages are translated first, then analyzed like English** | Every analysis tool after language detection is English-only (see the multilingual section). |
+| **Batch analysis runs the GPU steps in batches first** (translation per language, summaries), then each article | Batching is much faster on a GPU than one article at a time; a failed batch is retried article by article. |
+| **Collections without categories (CC-News) get predicted ones, marked `category_source = "predicted"`** | Search, insights and conversation all need a category; the report says the categories are predicted. Found when the enhancer crashed on CC-News's empty category column. |
+| **Report saved as JSON (for code), Markdown (for people, with chart links) and CSV (the batch table)** | Each fits a different use: re-loading, reading or pasting into the docs, and spreadsheets. |
+| **Timing: the batched methods a real run uses, model loading timed separately, slow CPU steps timed on fewer articles and scaled up** | Loading happens once per session, and BART on a CPU would take ~30 min for 100 articles. |
 
 ---
 
@@ -261,6 +268,10 @@ Many CC-News stories (lifestyle, crime, local news) don't fit BBC's 5 categories
 | BART, 200 articles (balanced) | 138 s (BBC) / 221 s (CNN/DM, longer articles) | T4 GPU |
 | Embeddings for 2,225 articles | 19 s (incl. model download) | T4 GPU |
 | English CC-News date scan (first run per session) | ~4 min | any |
+
+### System timing, 100 articles (notebook 07)
+
+*Filled in after notebook 07 runs: classification, NER, summary, translation and search on 100 articles, T4 GPU vs CPU.*
 
 ### Summaries, search and enhancement (notebook 04)
 
@@ -466,8 +477,8 @@ First-run values in brackets.
 ## 9. Testing
 
 - `pytest` from the project folder (in Colab: `!python -m pytest -q`).
-- **123 tests pass, none skipped.**
-- Tests cover data loading and cleaning, the CC-News loader, the classifier (ensemble, multi-label, batch), sentiment over time, unusual weeks, emotions (with a stand-in model so no download is needed), relationships, the knowledge graph and connections, and the full `NewsBot2System`. `tests/test_language_models.py` (26 tests) covers summaries and the BART fallback, ROUGE, the BBC News Summary loader, embeddings and their saved copy, semantic and keyword search, similar articles, query expansion, enhancement and insights – using small stand-in models, so BART and MiniLM aren't downloaded. `tests/test_conversation.py` (22 tests) and `tests/test_visualization.py` (8 tests, every chart in both versions), and `tests/test_multilingual.py` (21 tests, incl. loop detection, accent repair and name clean-up; detection, chunking, batching, routing through English, quality scores, comparison, cultural context and story matching across languages, with a stand-in translator and embedding model), `tests/test_topic_modeling.py` (15 tests: LDA and NMF on a three-theme corpus, names, coherence, optimal topic count, monthly and weekly trends, clusters vs categories, the HTML chart) covers intents and their accuracy, question details, follow-ups, two-part questions, every action, empty results and errors.
+- **134 tests pass, none skipped.**
+- Tests cover data loading and cleaning, the CC-News loader, the classifier (ensemble, multi-label, batch), sentiment over time, unusual weeks, emotions (with a stand-in model so no download is needed), relationships, the knowledge graph and connections, and the full `NewsBot2System` (`tests/test_integration.py`, 14 tests: every section filled, foreign articles translated first, a failing step or article doesn't stop the rest, one translation batch per language, the insights report and its JSON/Markdown/CSV files, conversation through the system, timing incl. scaling slow steps, knowledge graph with spaCy). `tests/test_language_models.py` (26 tests) covers summaries and the BART fallback, ROUGE, the BBC News Summary loader, embeddings and their saved copy, semantic and keyword search, similar articles, query expansion, enhancement and insights – using small stand-in models, so BART and MiniLM aren't downloaded. `tests/test_conversation.py` (22 tests) and `tests/test_visualization.py` (8 tests, every chart in both versions), and `tests/test_multilingual.py` (21 tests, incl. loop detection, accent repair and name clean-up; detection, chunking, batching, routing through English, quality scores, comparison, cultural context and story matching across languages, with a stand-in translator and embedding model), `tests/test_topic_modeling.py` (15 tests: LDA and NMF on a three-theme corpus, names, coherence, optimal topic count, monthly and weekly trends, clusters vs categories, the HTML chart) covers intents and their accuracy, question details, follow-ups, two-part questions, every action, empty results and errors.
 
 ---
 

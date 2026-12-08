@@ -30,7 +30,7 @@
    - **06** – asking NewsBot questions
    - **03** – the main topics and how they change over time
    - **05** – Spanish, German and Italian news: detect, translate, compare, and find the same story in each language
-   - **07** – *(TODO)* the full system
+   - **07** – the full system: analyze any article (in English, Spanish, German or Italian), a batch of 100, a report on the whole collection, a chat, and how fast each step is
 3. For notebooks 02 and 04, switch to a GPU first: **Runtime → Change runtime type → T4 GPU**. It's free and makes the AI models much faster.
    - Notebook 04 also asks for the **BBC News Summary** zip. Download it from [Kaggle](https://www.kaggle.com/datasets/pariza/bbc-news-summary) (Download button, top right) and choose it when asked.
 4. Run the first cell. When it asks, choose the file **BBC News Train.csv** from your computer (download it from [Kaggle](https://www.kaggle.com/competitions/learn-ai-bbc/data) first).
