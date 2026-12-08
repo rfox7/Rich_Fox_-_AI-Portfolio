@@ -203,6 +203,8 @@ Actions: **search** (count + top 5), **summarize** (summary of the 5 best matche
 | `compare_clusters(categories, clusters=None)` | dict | `crosstab`, `purity`, `adjusted_rand`, `nmi` against known categories |
 | `visualize_topics(output_html=None, n_words=8)` | str | Interactive plotly bar chart per topic saved to `data/results/topic_model_<method>.html` (small file; plotly loaded from the internet) |
 
+`fix_mojibake(text)` / `looks_broken(source, translation)` (translator module): repair "LÃ³pez"-style accents; spot a runaway translation (much longer than its source, or a 4-word phrase repeated 4+ times). `CrossLingualAnalyzer.tidy_name(name)`: drops names with digits, 6+ words or a word repeated 3+ times; "CONGRESS" → "Congress".
+
 `suggest_topic_name(words)` (same module): "Theme: word, word" from `THEME_WORDS`, or the first three words.
 
 ## `src.multilingual.language_detector.LanguageDetector`
@@ -221,8 +223,9 @@ Actions: **search** (count + top 5), **summarize** (summary of the 5 best matche
 | `Translator(target_language="en", max_chars=2500, embedder=None)` | – | Helsinki-NLP MarianMT; models load on first use and are cached |
 | `translate_text(text, source_language, target_language=None)` | dict | `translation`, `source_language`, `target_language`, `model`, `chunks`, `truncated`. Same language → returned unchanged; no direct model → through English |
 | `translate_batch(texts, source_language, target_language=None)` | list | Many articles; all their chunks share GPU batches |
-| `split_into_chunks(text, tokenizer=None, max_tokens=400)` | list | Whole sentences grouped up to `max_tokens` (very long sentences split by words) |
-| `prepare(text)` | str | Clean spacing; cut to `max_chars` at the last full sentence |
+| `split_into_chunks(text, tokenizer=None, max_tokens=200)` | list | Whole sentences grouped up to `max_tokens` (very long sentences split by words) |
+| `prepare(text)` | str | Repair garbled accents (`fix_mojibake`), clean spacing, cut to `max_chars` at the last full sentence |
+| `repaired_chunks` | int | Chunks re-translated sentence by sentence because the first translation ran away (`looks_broken`) |
 | `assess_translation_quality(original, translated, source_language, use_embeddings=True)` | dict | Back-translation, `bleu`, `chrf`, `back_similarity`, `cross_similarity` |
 | `assess_quality_batch(originals, translations, source_language)` | DataFrame | Same for many articles |
 | `quality_report(scores)` | DataFrame | Average scores per language |

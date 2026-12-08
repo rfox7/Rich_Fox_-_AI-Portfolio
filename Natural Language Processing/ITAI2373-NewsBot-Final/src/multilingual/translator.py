@@ -13,6 +13,8 @@ MarianMT reads about 512 tokens at a time, so long articles are split into chunk
 whole sentences first and the translated chunks are joined back together.
 """
 
+import re
+
 import numpy as np
 import pandas as pd
 
@@ -21,6 +23,44 @@ from src.language_models.summarizer import split_sentences
 from src.utils.logger import get_logger
 
 logger = get_logger(__name__)
+
+# A run of characters that is really UTF-8 read as Windows-1252: a lead byte (Â-ô)
+# followed by continuation bytes (shown as \x80-\xbf or cp1252 symbols like € ™ œ)
+_CP1252_EXTRA = "\u20ac\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u017d" \
+                "\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u017e\u0178"
+_MOJIBAKE = re.compile("[\u00c2-\u00f4][\u0080-\u00bf" + _CP1252_EXTRA + "]+")
+
+
+def _repair_run(match) -> str:
+    run = match.group(0)
+    try:
+        raw = run.encode("cp1252", errors="strict")
+    except UnicodeEncodeError:
+        raw = run.encode("latin-1", errors="ignore")
+    fixed = raw.decode("utf-8", errors="ignore")   # a cut-off character is dropped
+    return fixed if fixed or len(run) <= 3 else run
+
+
+def fix_mojibake(text: str) -> str:
+    """Repair accents garbled by a wrong text encoding ("LÃ³pez" -> "López").
+
+    Some CC-News pages were saved as UTF-8 but read as Windows-1252. Each garbled
+    stretch is re-encoded on its own; text without such stretches is unchanged.
+    """
+    if not text or not _MOJIBAKE.search(text):
+        return text
+    return _MOJIBAKE.sub(_repair_run, text)
+
+
+def looks_broken(source: str, translation: str) -> bool:
+    """True when a translation ran away: much longer than its source, or the same
+    4-word phrase repeated over and over ("of the district office of the district
+    office...")."""
+    src_words, out_words = len(source.split()), translation.split()
+    if len(out_words) > 2.5 * src_words + 10:
+        return True
+    grams = [" ".join(out_words[i:i + 4]).lower() for i in range(len(out_words) - 3)]
+    return bool(grams) and max(grams.count(g) for g in set(grams)) >= 4
 
 
 class Translator:
@@ -40,6 +80,7 @@ class Translator:
         self._missing = set()  # language pairs with no MarianMT model
         self.embedder = embedder  # multilingual SentenceTransformer, loaded on first use
         self.device = None
+        self.repaired_chunks = 0  # chunks re-translated because the first try ran away
 
     # ------------------------------------------------------------------
     # Models
@@ -78,9 +119,9 @@ class Translator:
     # Chunking
     # ------------------------------------------------------------------
     def prepare(self, text: str) -> str:
-        """Clean spacing and, if max_chars is set, cut long text at the last full
-        sentence before the limit."""
-        text = " ".join(str(text or "").split())
+        """Repair garbled accents, clean spacing and, if max_chars is set, cut long text
+        at the last full sentence before the limit."""
+        text = fix_mojibake(" ".join(str(text or "").split()))
         if self.max_chars and len(text) > self.max_chars:
             cut = text[: self.max_chars]
             end = max(cut.rfind(". "), cut.rfind("? "), cut.rfind("! "))
@@ -91,11 +132,11 @@ class Translator:
     def _count_tokens(tokenizer, text: str) -> int:
         return len(tokenizer(text, add_special_tokens=False)["input_ids"])
 
-    def split_into_chunks(self, text: str, tokenizer=None,
-                          max_tokens: int = settings.TRANSLATION_MAX_TOKENS_PER_CHUNK) -> list:
+    def split_into_chunks(self, text: str, tokenizer=None, max_tokens: int = None) -> list:
         """Whole sentences grouped into chunks of at most ``max_tokens`` tokens
         (a very long sentence is split by words). Without a tokenizer, words count
         as tokens."""
+        max_tokens = max_tokens or settings.TRANSLATION_MAX_TOKENS_PER_CHUNK
         count = (lambda s: self._count_tokens(tokenizer, s)) if tokenizer is not None \
             else (lambda s: len(s.split()))
         chunks, current, size = [], [], 0
@@ -123,20 +164,36 @@ class Translator:
             chunks.append(" ".join(current))
         return chunks
 
-    def _translate_chunks(self, chunks, source_language, target_language,
-                          batch_size: int = settings.TRANSLATION_BATCH_SIZE) -> list:
-        """Translate a list of short texts in GPU batches."""
+    def _generate(self, texts, source_language, target_language, batch_size):
         import torch
 
         tokenizer, model = self._get_pipeline(source_language, target_language)
         out = []
-        for start in range(0, len(chunks), batch_size):
-            batch = chunks[start:start + batch_size]
+        for start in range(0, len(texts), batch_size):
+            batch = texts[start:start + batch_size]
             enc = tokenizer(batch, return_tensors="pt", padding=True, truncation=True,
                             max_length=512).to(self.device)
             with torch.no_grad():
-                ids = model.generate(**enc, num_beams=4, max_new_tokens=512)
+                # no_repeat_ngram_size stops the model looping on one phrase
+                ids = model.generate(**enc, num_beams=4, max_new_tokens=512, no_repeat_ngram_size=4)
             out.extend(s.strip() for s in tokenizer.batch_decode(ids, skip_special_tokens=True))
+        return out
+
+    def _translate_chunks(self, chunks, source_language, target_language,
+                          batch_size: int = settings.TRANSLATION_BATCH_SIZE) -> list:
+        """Translate a list of short texts in GPU batches. A chunk whose translation
+        still runs away (looks_broken) is translated again one sentence at a time."""
+        out = self._generate(chunks, source_language, target_language, batch_size)
+        for i, (src, trans) in enumerate(zip(chunks, out)):
+            if looks_broken(src, trans):
+                sentences = split_sentences(src)
+                if len(sentences) > 1:
+                    parts = self._generate(sentences, source_language, target_language, batch_size)
+                    out[i] = " ".join(p for s, p in zip(sentences, parts) if not looks_broken(s, p))
+                else:
+                    out[i] = ""
+                self.repaired_chunks += 1
+                logger.info("Re-translated a runaway chunk sentence by sentence")
         return out
 
     # ------------------------------------------------------------------

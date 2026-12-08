@@ -84,11 +84,28 @@ class CrossLingualAnalyzer:
             names = set()
             for e in ents:
                 if e["label"] in CONTEXT_LABELS:
-                    name = mapper.canonical_name(e["text"])
-                    if name and len(name) > 1:
+                    name = self.tidy_name(mapper.canonical_name(e["text"]))
+                    if name:
                         names.add((name, e["label"]))
             found.append(names)
         return found
+
+    @staticmethod
+    def tidy_name(name: str) -> str:
+        """Drop names that are translation or page clutter, and even out capitals.
+
+        "" for names with digits (street addresses, dates), more than 5 words, or a
+        word repeated 3+ times ("F Fest Fest Fest..."); "CONGRESS" -> "Congress".
+        """
+        name = " ".join(str(name or "").split())
+        words = name.split()
+        if len(name) < 2 or any(ch.isdigit() for ch in name) or len(words) > 5:
+            return ""
+        if words and max(words.count(w) for w in words) >= 3:
+            return ""
+        if name.isupper() and len(name) > 5:
+            name = name.title()
+        return name
 
     # ------------------------------------------------------------------
     # Comparison

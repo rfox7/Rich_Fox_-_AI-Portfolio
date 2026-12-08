@@ -235,3 +235,44 @@ def test_wikipedia_explanations_need_to_match(articles, translator, monkeypatch)
     an = CrossLingualAnalyzer(translator=translator, entity_mapper=FakeMapper())
     ctx = an.extract_cultural_context("x", "es", translation="Andalusians visit Madrid", explain=True)
     assert list(ctx["explanations"]) == ["Madrid"]          # "zzzz" pages don't match the article
+
+
+# ---------------------------------------------------------------------------
+# Fixes after the first notebook 05 run
+# ---------------------------------------------------------------------------
+def test_fix_mojibake():
+    from src.multilingual.translator import fix_mojibake
+    assert fix_mojibake("Margarita LÃ³pez: VacÃ­o, segÃºn la naciÃ³n") == "Margarita López: Vacío, según la nación"
+    assert fix_mojibake("â€œyo soy el primeroâ€ dijo") == "“yo soy el primero dijo"   # cut-off quote dropped
+    clean = "Correct López, Straße, città, ¿Qué?"
+    assert fix_mojibake(clean) == clean
+    assert Translator(max_chars=None).prepare("Ãœber  die   StraÃŸe") == "Über die Straße"
+
+
+def test_looks_broken():
+    from src.multilingual.translator import looks_broken
+    loop = "The surveying of the district office of the district office of the district office of the district office"
+    assert looks_broken("Oktokopter-Drohnen: Auferstehung überm Friedhof.", loop)
+    assert looks_broken("Kurz.", " ".join(["word"] * 30))
+    assert not looks_broken("El banco subió las tasas.", "The bank raised the rates.")
+
+
+def test_runaway_chunk_is_retranslated(monkeypatch):
+    tr = Translator(max_chars=None)
+    loop = " ".join(["of the district office"] * 8)                     # like the real German loop
+
+    def fake_generate(texts, src, tgt, batch_size):
+        return [loop if len(t.split()) > 6 else f"[{t}]" for t in texts]
+
+    monkeypatch.setattr(tr, "_generate", fake_generate)
+    out = tr._translate_chunks(["Erster Satz hier. Zweiter Satz da. Dritter Satz dort."], "de", "en")
+    assert out == ["[Erster Satz hier.] [Zweiter Satz da.] [Dritter Satz dort.]"]
+    assert tr.repaired_chunks == 1
+
+
+def test_tidy_names():
+    tidy = CrossLingualAnalyzer.tidy_name
+    assert tidy("F Fest Fest Fest Fest Fier") == ""
+    assert tidy("Bastionstraße 6, 40213 Düsseldorf") == ""
+    assert tidy("CONGRESS") == "Congress" and tidy("CDU") == "CDU"
+    assert tidy("North Rhine-Westphalia") == "North Rhine-Westphalia"
