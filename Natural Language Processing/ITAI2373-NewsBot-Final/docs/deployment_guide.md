@@ -18,7 +18,7 @@
    | 02 Classification, sentiment, emotions, entities | **T4 GPU** (emotion model) |
    | 03 Topic Modeling | CPU (about 15–20 min, mostly loading CC-News) |
    | 04 Language Models | **T4 GPU** (BART summaries, embeddings) |
-   | 05 Multilingual | **T4 GPU** (translation; ~55 min in a fresh session: loading 4 languages of CC-News took 43 min; ~10 min on a rerun in the same runtime) |
+   | 05 Multilingual | **T4 GPU** (translation; ~40–55 min in a fresh session: loading 4 languages of CC-News took 28–43 min, translation and scoring ~8 min; ~10 min on a rerun in the same runtime. After a `git pull`, restart the session so Python loads the new code) |
    | 06 Conversational Interface | **T4 GPU** (summaries, search vectors) |
    | 07 | TODO |
 

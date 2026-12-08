@@ -153,6 +153,7 @@ The Kaggle zip holds every file twice (two nested copies), so the loader keeps o
 | **Language detection: langdetect with a fixed seed; "reliable" only with 50+ characters and 0.80+ confidence** | langdetect is random without a seed. Headlines are often too short for a sure guess, so the flag tells later steps when not to trust it. Without langdetect the result is "unknown" (the first version fell back to rules that called French "Spanish"). |
 | **MarianMT loaded with `AutoModelForSeq2SeqLM`; articles split into chunks of whole sentences (≤ 400 tokens) and translated in shared GPU batches** | Free, no API key, one model per language pair. Transformers v5 removed `pipeline("translation")`. MarianMT reads ~512 tokens, so longer text would be cut off. Batching the chunks of many articles together is much faster than one article at a time. Pairs with no model go through English. |
 | **Translation safeguards: chunks of ≤ 200 tokens, `no_repeat_ngram_size=4`, re-translate a runaway chunk sentence by sentence, repair garbled accents first** | The first run had loops, German translations 24% shorter than the originals (text skipped in long chunks), and Spanish pages with garbled accents ("LÃ³pez"). |
+| **Reset MarianMT's built-in max_length** | Lengths are set with max_new_tokens; the model's own 512 made Transformers print a warning for every batch (second run). |
 | **Translation quality by back-translation: BLEU, chrF and multilingual-embedding similarity** | No reference translations exist for CC-News. Translating back and comparing shows what got lost. BLEU is strict about wording, chrF less so, and embedding similarity checks meaning; the multilingual model can also compare the original with the English translation directly. |
 | **Compare languages on the English versions** (tone, names, one shared topic model) | VADER, spaCy `en_core_web_sm` and the topic model are English tools; one shared topic model lets topic shares be compared directly. |
 | **"Needs context" = English news rarely mentions the name** (fewer than 2 of 2,000 English articles) | A data-driven test of what an English reader is unlikely to know, instead of a hand-made list. Wikipedia explanations are kept only if they're close in meaning to the article. |
@@ -406,7 +407,44 @@ Many CC-News stories (lifestyle, crime, local news) don't fit BBC's 5 categories
 - **Dropped text:** German translations were 24% shorter than the originals. The Italian example lost its headline and first sentence.
 - **Garbled accents in some Spanish source pages:** "LÃ³pez" for "López".
 
-Translation quality and the cross-language comparison will be added after the second run.
+**Second run (after the fixes), 100 translated articles per language, quality on 30:**
+
+| | BLEU | chrF | Meaning kept (back-translation) | Original vs English | English length vs original |
+|---|---|---|---|---|---|
+| Spanish | 58.0 (39.8) | 79.0 (60.8) | 0.971 | 0.895 | 0.95 |
+| Italian | 55.6 (31.5) | 78.4 (55.3) | 0.958 | 0.846 | 0.96 |
+| German | 45.4 (24.6) | 72.6 (47.9) | 0.956 (0.904) | 0.881 | 0.91 (0.76) |
+
+First-run values in brackets.
+- No loops (0 chunks needed the sentence-by-sentence retry); 13 of 300 articles had garbled accents repaired; translating 300 articles took 235 s (447 s before).
+- **Where translation still struggles:**
+  - Names change ("Buzzati" → "Buizzati"/"Butati"; accents dropped).
+  - Idioms are translated word for word ("plantada en el altar" → "planted on the altar", "Biowetter" → "organic weather").
+  - ALL-CAPS text is garbled ("SEGUNDA TEMPORADA" → "SECOND TEMPORATE").
+  - Text is sometimes still dropped: one German article lost its headline and first sentence.
+  - Stock tables get mangled labels ("OIL&GAS" → "ILO&GAS").
+
+**Cross-language comparison (100 articles per language, measured on the English text):**
+
+| | Tone | Negative | Top names | Biggest topics |
+|---|---|---|---|---|
+| English | 0.096 | 23% | United States, Trump, India | Film & TV 24%, Politics 16%, Crime 15% |
+| German | 0.083 | 19% | German, Germany, United States, Berlin | Film & TV 35%, Business 16%, Politics 14% |
+| Spanish | 0.033 | 34% | United States, WhatsApp, Argentina, Buenos Aires | Politics 28%, Film & TV 24%, Crime 20% |
+| Italian | 0.092 | 21% | Italian, Rome, Naples, Italy | Sport 32%, Film & TV 23%, Politics 16% |
+
+- **Findings that held in both runs:**
+  - Spanish-language news (largely Argentine) is the most negative and the most about politics and crime.
+  - Italian news is the most about sport.
+  - Each language mostly covers its own country.
+- **What changed between runs:** "Film & TV" is a broad catch-all topic (top words "film, world"), and the topic split moved when the translations changed.
+
+**Cultural context:**
+- The "local names" lists are sensible: PP, Anses; CDU, Baden-Württemberg; Sampdoria, "Bianconeri", Abruzzo.
+- **Good explanation:** Fernando De la Rúa, the president who resigned in the 2001 crisis, for an article about that crisis.
+- **Wrong explanation:** "Congreso" (Argentina's Congress) was explained as a Chilean band.
+- spaCy labels Bielefeld, Düsseldorf and the Bernabéu stadium as people.
+- Cristiano Ronaldo was flagged only because the 2,000-article English sample rarely mentions him.
 
 ---
 
@@ -459,6 +497,9 @@ Translation quality and the cross-language comparison will be added after the se
 - Tone, names and topics for Spanish, German and Italian come from machine translations, so translation errors carry through.
 - Only the first ~2,500 characters of each article are translated, and only 100 articles per language are compared (time).
 - Back-translation can look good even when the English is wrong (a mistake that reverses cleanly); BLEU punishes correct rewording.
-- "Needs context" depends on what the English sample happens to cover.
+- "Needs context" depends on what the English sample happens to cover (Cristiano Ronaldo was flagged).
+- MarianMT changes names ("Buzzati" → "Buizzati"), translates idioms word for word, garbles ALL-CAPS text and still sometimes drops a sentence.
+- The Wikipedia relevance check can pass a wrong page from the same region ("Congreso" → a Chilean band); spaCy's English model mislabels foreign places and venues as people.
+- With 400 short articles, one broad topic takes 24–35% of each language, so the topic shares are less stable than tone.
 
 TODO: limitations of the remaining modules.

@@ -108,6 +108,11 @@ class Translator:
             logger.info("Loading %s on %s...", name, self.device)
             tokenizer = AutoTokenizer.from_pretrained(name)
             model = AutoModelForSeq2SeqLM.from_pretrained(name).to(self.device).eval()
+            # MarianMT ships with max_length=512. We set the length with max_new_tokens,
+            # so reset max_length to the library default - otherwise Transformers prints
+            # a warning for every batch.
+            from transformers import GenerationConfig
+            model.generation_config.max_length = GenerationConfig().max_length
         except OSError as err:
             self._missing.add(key)
             raise ValueError(f"No MarianMT model for {source_language} -> {target_language} "
