@@ -78,6 +78,18 @@ GRAPH_SURNAME_DOMINANCE = 3
 # ---------------------------------------------------------------------------
 N_TOPICS = 10
 TOPIC_METHOD = "lda"  # "lda" or "nmf"
+TOPIC_RANGE = range(5, 16)      # topic counts tried by find_optimal_topics (5 to 15)
+TOPIC_TOP_WORDS = 10            # words per topic for printing, names and coherence
+# Words in almost every news story that would otherwise top every topic ("said" was in all
+# five LDA topics in the first run). Removed on top of the standard English stopwords.
+TOPIC_EXTRA_STOPWORDS = [
+    "said", "say", "says", "saying", "told", "tell", "according", "mr", "mrs", "ms",
+    "would", "could", "also", "year", "years", "new", "one", "two", "three", "last", "first",
+    "time", "get", "got", "make", "made", "like", "just", "many", "much", "may", "might",
+    "well", "way", "week", "day", "month", "going", "take", "think", "know", "want", "use",
+    "used", "including", "since", "still", "even", "back", "come", "came", "need", "really",
+    "thing", "lot", "good", "great", "people",
+]
 
 # ---------------------------------------------------------------------------
 # Language models (Hugging Face model names)

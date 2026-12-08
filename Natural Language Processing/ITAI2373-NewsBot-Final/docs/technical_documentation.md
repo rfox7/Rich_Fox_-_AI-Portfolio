@@ -17,7 +17,8 @@ NewsBot 2.0 is a news analysis system built in Python. It reads news articles an
 - **who and what is in them** (people, organizations, places) and **how those are connected**
 - **short summaries and headlines**, **search by meaning**, related words for searches, and **added context** for an article (related stories, background on key names, how its tone compares)
 - **answers to questions in plain English** ("Show me positive tech news from this week"), with follow-ups and two-part questions
-- *(TODO)* the main topics and other languages
+- **the main topics** in the news and how they rise and fall over time
+- *(TODO)* other languages
 
 It grows out of our midterm NewsBot, which classified BBC News articles with 95.1% accuracy.
 
@@ -37,7 +38,7 @@ It grows out of our midterm NewsBot, which classified BBC News articles with 95.
             │ analysis                    │  classifier (ensemble, multi-label)
             │                             │  sentiment over time, unusual weeks,
             │                             │  emotions, entities, relationships,
-            │                             │  knowledge graph, topics (TODO)
+            │                             │  knowledge graph, topics
             └──────────────┬──────────────┘
                            ▼
  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐
@@ -65,7 +66,7 @@ It grows out of our midterm NewsBot, which classified BBC News articles with 95.
 | Classifier | `src/analysis/classifier.py` | 7 | Category, confidence, explanation, multi-label, batch | ✅ upgraded |
 | Sentiment | `src/analysis/sentiment_analyzer.py` | 6 | Tone per article, tone over time, unusual weeks, emotions | ✅ |
 | Entities and relationships | `src/analysis/ner_extractor.py` | 5, 8 | Named entities, who-did-what relationships, knowledge graph, connections | ✅ |
-| Topics | `src/analysis/topic_modeler.py` | 9 | LDA/NMF topics and trends | TODO |
+| Topics | `src/analysis/topic_modeler.py` | 9 | LDA/NMF topics, human names, best topic count by c_v coherence, topics over time, clusters vs categories, interactive chart | ✅ |
 | Summaries | `src/language_models/summarizer.py` | 10 | Extractive and BART summaries (3 lengths), multi-article summary, headlines | ✅ |
 | Search | `src/language_models/embeddings.py` | 10 | Embeddings (saved to disk), search by meaning, similar articles, keyword search for comparison, query expansion | ✅ (clustering TODO, optional) |
 | Enhancement and insights | `src/language_models/generator.py` | 10–11 | Related articles, entity background, tone vs. category; plain-English findings across many articles | ✅ |
@@ -144,6 +145,11 @@ The Kaggle zip holds every file twice (two nested copies), so the loader keeps o
 | **"Today" = a fixed date inside the data** (31 Dec 2016 in notebook 06), and nothing after it is used | The news is historical. March 2017, the real end of the data, is mostly one website's press releases. The first run showed 2017 press releases answering questions about "tech news". |
 | **Knowledge-graph names only match questions if they aren't ordinary words; acronyms must be in capitals** | First run: the graph held "Tech" and "WHO", so "tech news" required a mention of "Tech" and "who is…" looked up the World Health Organization. |
 | **Charts: matplotlib PNGs + plotly HTML pages, both saved to `data/results/`** | PNGs go in the docs and slides. Plotly could also make PNGs, but only with kaleido, which needs Chrome and is unreliable in Colab, so the PNGs come from matplotlib. The HTML pages load plotly from the internet, so each is ~15 KB, and `.gitignore` lets `data/results/*.png` and `*.html` into GitHub (other results stay local). |
+| **LDA on word counts, NMF on TF-IDF; both tried** | The project asks for LDA; NMF often gives cleaner topics on short news. Comparing them on the same data shows which works better here (NMF). |
+| **Remove news filler words** ("said", "year", "mr"…) before topic modeling | In the first version, "said" was in all five LDA topics. |
+| **Pick the topic count by c_v coherence (5–15)**, but also show 5 topics | Coherence measures whether a topic's words really appear together. 5 topics matches BBC's categories, so the clusters can be checked against them. |
+| **Name topics automatically** from their top words and a theme word list ("Politics: labour, election") | Readable labels in tables, charts and the docs without hand-naming every run; no match → the first three words. `set_topic_names()` overrides. |
+| **Topic trends: each article's topic weights scaled to add to 1, then averaged per month** | NMF weights have no fixed scale, so long articles would otherwise count more. Months with under 20 articles are left out. |
 | **Tone compared within the same category** | Politics is more negative than Sport overall, so "more negative than 80% of Politics articles" means more than comparing with all news. |
 
 ---
@@ -169,7 +175,9 @@ All settings are in `config/settings.py`. The ones most likely to be changed:
 | `GRAPH_ENTITY_LABELS` | PERSON, ORG, GPE, LOC, FAC, EVENT, PRODUCT | Entity types used for relationships and the graph |
 | `GRAPH_MAX_ENTITIES_PER_ARTICLE`, `GRAPH_MIN_MENTIONS` | 10, 2 | Keeps the knowledge graph readable |
 | `SUPPORTED_LANGUAGES` | en, es, de, it | Languages loaded from CC-News |
-| `N_TOPICS`, `TOPIC_METHOD` | 10, "lda" | Topic model (TODO) |
+| `N_TOPICS`, `TOPIC_METHOD` | 10, "lda" | Default topic model |
+| `TOPIC_RANGE`, `TOPIC_TOP_WORDS` | 5–15, 10 | Topic counts tried by `find_optimal_topics`; words per topic for printing, names and coherence |
+| `TOPIC_EXTRA_STOPWORDS` | said, year, mr, would… (~60 words) | News filler words removed before topic modeling |
 | `SUMMARIZER_MODEL`, `SUMMARIZER_MAX_INPUT_TOKENS`, `SUMMARIZER_BATCH_SIZE` | `facebook/bart-large-cnn`, 1024, 8 | Summary model, input limit, articles per GPU batch (lower it if the GPU runs out of memory) |
 | `EXTRACTIVE_SENTENCES` | brief 1, balanced 3, detailed 5 | Size of the extractive fallback summaries |
 | `EMBEDDING_MODEL`, `EMBEDDING_BATCH_SIZE` | `sentence-transformers/all-MiniLM-L6-v2`, 64 | Search model |
@@ -322,15 +330,38 @@ Many CC-News stories (lifestyle, crime, local news) don't fit BBC's 5 categories
   - A summary of mixed articles covers mostly one story.
   - Names match without regard to capitals ("apple" the fruit).
 
-TODO: results for topics and multilingual.
+### Topics (notebook 03)
+
+**BBC, 1,440 articles (duplicates removed):**
+
+| Model | Coherence (c_v) | Diversity | Purity | Adjusted Rand | NMI |
+|---|---|---|---|---|---|
+| LDA, 5 topics | 0.709 | 0.98 | 0.867 | 0.712 | 0.714 |
+| **NMF, 5 topics** | 0.804 | 1.00 | **0.908** | **0.791** | **0.766** |
+| NMF, 15 topics (best coherence) | **0.821** | 0.94 | 0.913 | 0.434 | 0.611 |
+
+- **NMF with 5 topics finds BBC's five categories on its own:**
+  - Economy & business (growth, economy, rate…)
+  - Politics (labour, election, blair…)
+  - Film & TV (film, award, best…)
+  - Sport (game, england, win…)
+  - Technology (mobile, phone, technology…)
+- **Main mix-ups:** 33 Entertainment articles go to Technology (music players) and 22 to Sport.
+- **LDA puts 61 Tech articles in its Business topic,** because mobile phones show up in its business words.
+- **Coherence is best at 15 topics for NMF (0.821), but nearly flat from 5 to 15 (0.78–0.82).** At 15, the categories split into specific stories: tennis (Hewitt, Roddick), a Greek doping case (Kenteris), the Yukos oil affair, games consoles and music. That's why purity stays high while adjusted Rand drops.
+- **For LDA, coherence is best at 5 topics (0.709).**
+
+**CC-News topics over time:** added after notebook 03 is run.
+
+TODO: results for multilingual.
 
 ---
 
 ## 9. Testing
 
 - `pytest` from the project folder (in Colab: `!python -m pytest -q`).
-- **88 tests pass, 2 skipped** (the skipped tests switch on when topic modeling is built).
-- Tests cover data loading and cleaning, the CC-News loader, the classifier (ensemble, multi-label, batch), sentiment over time, unusual weeks, emotions (with a stand-in model so no download is needed), relationships, the knowledge graph and connections, and the full `NewsBot2System`. `tests/test_language_models.py` (26 tests) covers summaries and the BART fallback, ROUGE, the BBC News Summary loader, embeddings and their saved copy, semantic and keyword search, similar articles, query expansion, enhancement and insights – using small stand-in models, so BART and MiniLM aren't downloaded. `tests/test_conversation.py` (22 tests) and `tests/test_visualization.py` (7 tests, every chart in both versions) covers intents and their accuracy, question details, follow-ups, two-part questions, every action, empty results and errors.
+- **102 tests pass, none skipped.**
+- Tests cover data loading and cleaning, the CC-News loader, the classifier (ensemble, multi-label, batch), sentiment over time, unusual weeks, emotions (with a stand-in model so no download is needed), relationships, the knowledge graph and connections, and the full `NewsBot2System`. `tests/test_language_models.py` (26 tests) covers summaries and the BART fallback, ROUGE, the BBC News Summary loader, embeddings and their saved copy, semantic and keyword search, similar articles, query expansion, enhancement and insights – using small stand-in models, so BART and MiniLM aren't downloaded. `tests/test_conversation.py` (22 tests) and `tests/test_visualization.py` (8 tests, every chart in both versions), and `tests/test_topic_modeling.py` (15 tests: LDA and NMF on a three-theme corpus, names, coherence, optimal topic count, monthly and weekly trends, clusters vs categories, the HTML chart) covers intents and their accuracy, question details, follow-ups, two-part questions, every action, empty results and errors.
 
 ---
 

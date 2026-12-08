@@ -17,7 +17,8 @@
 - **Add context to an article:** related stories, background on the people and organizations in it, and whether its tone is unusual for its subject.
 - **Sum up a pile of articles** in a few plain-English findings.
 - **Answer questions in plain English,** follow-ups included: ask "Show me positive tech news from this week", then "What about last month?".
-- *(TODO)* Find the main topics and read Spanish, German and Italian news.
+- **Find the main topics** in a pile of articles without being told the categories, and show which topics grow or shrink month by month.
+- *(TODO)* Read Spanish, German and Italian news.
 
 ## Getting started
 
@@ -27,7 +28,8 @@
    - **02** – subjects, mood, emotions, unusual weeks, people and connections
    - **04** – summaries, search by meaning, related words, added context
    - **06** – asking NewsBot questions
-   - **03, 05, 07** – *(TODO)* topics, other languages, the full system
+   - **03** – the main topics and how they change over time
+   - **05, 07** – *(TODO)* other languages, the full system
 3. For notebooks 02 and 04, switch to a GPU first: **Runtime → Change runtime type → T4 GPU**. It's free and makes the AI models much faster.
    - Notebook 04 also asks for the **BBC News Summary** zip. Download it from [Kaggle](https://www.kaggle.com/datasets/pariza/bbc-news-summary) (Download button, top right) and choose it when asked.
 4. Run the first cell. When it asks, choose the file **BBC News Train.csv** from your computer (download it from [Kaggle](https://www.kaggle.com/competitions/learn-ai-bbc/data) first).
@@ -61,6 +63,11 @@
 - **Relationships** show who did what to whom, with the sentence they came from.
 - The **network chart** shows connections: bigger circles appear in more articles, colors show the type (person, organization, place), and dark lines are relationships NewsBot found.
 - **Connections** show the shortest chain between two names, e.g. Tim Cook → Donald Trump ("met with").
+
+### Topics
+- A **topic** is a group of words that tend to appear together, like "film, award, oscar, actor". NewsBot finds them on its own and names each one, e.g. "Film & TV: film, award".
+- The **coherence** chart shows how well the topics hang together for 5 to 15 topics. The circled point is the best.
+- The **topics over time** chart shows each topic's share of the news per month. A growing band means more coverage.
 
 ### Saved charts
 The notebooks save their charts in `data/results/`. The **.png** files are pictures for documents and slides. The **.html** files are interactive: open one in a browser, hover over a point or a name for details, and drag to zoom.

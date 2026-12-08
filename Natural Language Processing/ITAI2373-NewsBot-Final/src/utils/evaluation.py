@@ -16,9 +16,35 @@ def classification_metrics(y_true, y_pred) -> dict:
     }
 
 
-def topic_coherence(topic_words, tokenized_texts) -> float:
-    """TODO: c_v coherence with gensim.models.CoherenceModel (higher is better)."""
-    raise NotImplementedError("TODO: topic coherence")
+def topic_coherence(topic_words, tokenized_texts, coherence: str = "c_v") -> float:
+    """How well each topic's top words really appear together in the articles (gensim).
+
+    c_v scores run from 0 to 1; higher means more understandable topics. Around 0.5+
+    is typical for news.
+
+    Args:
+        topic_words: list of word lists, one per topic (e.g. the top 10 words).
+        tokenized_texts: the articles as lists of words (the same words the model saw).
+        coherence: gensim measure - "c_v" (default), "u_mass", "c_npmi"...
+
+    Returns:
+        the average coherence over all topics.
+    """
+    from gensim.corpora import Dictionary
+    from gensim.models.coherencemodel import CoherenceModel
+
+    texts = [list(doc) for doc in tokenized_texts if len(doc)]
+    if not texts:
+        raise ValueError("tokenized_texts has no words")
+    dictionary = Dictionary(texts)
+    known = set(dictionary.token2id)
+    topics = [[w for w in words if w in known] for words in topic_words]
+    topics = [t for t in topics if len(t) >= 2]
+    if not topics:
+        raise ValueError("No topic has two or more words that appear in the texts")
+    model = CoherenceModel(topics=topics, texts=texts, dictionary=dictionary,
+                           coherence=coherence, processes=1)
+    return float(model.get_coherence())
 
 
 def topic_diversity(topic_words) -> float:

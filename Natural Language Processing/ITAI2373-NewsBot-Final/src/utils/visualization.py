@@ -145,8 +145,18 @@ def _wide_topic_table(topic_trends_df, period_col, topic_col, value_col, topic_l
     df = df.select_dtypes("number").sort_index().fillna(0)
     if topic_labels is not None:
         names = topic_labels if isinstance(topic_labels, dict) else dict(enumerate(topic_labels))
-        df = df.rename(columns=lambda c: names.get(c, names.get(str(c), c)))
+
+        def rename(c):
+            if c in names or str(c) in names:
+                return names.get(c, names.get(str(c)))
+            if str(c).startswith("topic_") and str(c)[6:].isdigit():   # topic_0 -> names[0]
+                return names.get(int(str(c)[6:]), c)
+            return c
+        df = df.rename(columns=rename)
     df.columns = [str(c) for c in df.columns]
+    if isinstance(df.index, pd.DatetimeIndex):          # 2016-01-01 00:00:00 -> 2016-01-01
+        monthly = len(df) > 1 and (df.index.day == 1).all() and df.index.to_series().diff().dropna().dt.days.min() >= 28
+        df.index = df.index.strftime("%Y-%m" if monthly else "%Y-%m-%d")
     df.index = [str(i) for i in df.index]
     return df
 
@@ -219,6 +229,60 @@ def plot_topic_trends(topic_trends_df, topic_labels=None, kind="area", share=Tru
     ax.set_xlabel("Period")
     ax.set_title(title)
     ax.legend(title="Topic", bbox_to_anchor=(1.01, 1), loc="upper left")
+    if save_as:
+        save_figure(ax, save_as)
+    return ax
+
+
+def plot_topic_coherence(scores, best=None, title="Topic coherence (c_v) by number of topics",
+                         ax=None, interactive=False, save_as=None):
+    """Coherence score vs number of topics, with the best count marked.
+
+    Args:
+        scores: {n_topics: score} from TopicModeler.find_optimal_topics()["scores"],
+            or {"LDA": {...}, "NMF": {...}} to compare methods on one chart.
+        best: optional {label: best_n} or a single number to mark.
+    """
+    series = scores if scores and isinstance(next(iter(scores.values())), dict) else {"": scores}
+    if best is not None and not isinstance(best, dict):
+        best = {label: best for label in series}
+    if not best:
+        best = {label: max(vals, key=vals.get) for label, vals in series.items() if vals}
+    if interactive:
+        import plotly.graph_objects as go
+
+        fig = go.Figure()
+        for label, vals in series.items():
+            ks = sorted(vals)
+            fig.add_trace(go.Scatter(x=ks, y=[vals[k] for k in ks], mode="lines+markers",
+                                     name=label or "coherence"))
+            if label in best:
+                fig.add_trace(go.Scatter(x=[best[label]], y=[vals[best[label]]], mode="markers",
+                                         marker=dict(size=16, color="rgba(0,0,0,0)",
+                                                     line=dict(color="red", width=2)),
+                                         name=f"best{' ' + label if label else ''}: {best[label]}"))
+        fig.update_layout(title=title, xaxis_title="Number of topics", yaxis_title="Coherence (c_v)",
+                          template="plotly_white")
+        if save_as:
+            save_figure(fig, save_as)
+        return fig
+    if ax is None:
+        _, ax = plt.subplots(figsize=(8, 4))
+    for label, vals in series.items():
+        ks = sorted(vals)
+        ax.plot(ks, [vals[k] for k in ks], marker="o", label=label or None)
+        if label in best:
+            k = best[label]
+            ax.scatter([k], [vals[k]], s=200, facecolors="none", edgecolors="red", linewidths=2,
+                       zorder=5)
+            ax.annotate(f"best: {k}", (k, vals[k]), textcoords="offset points", xytext=(6, 8),
+                        fontsize=9, color="red")
+    ax.set_xlabel("Number of topics")
+    ax.set_ylabel("Coherence (c_v, higher is better)")
+    ax.set_title(title)
+    if len(series) > 1:
+        ax.legend()
+    ax.set_xticks(sorted({k for vals in series.values() for k in vals}))
     if save_as:
         save_figure(ax, save_as)
     return ax

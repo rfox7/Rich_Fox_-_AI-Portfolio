@@ -16,7 +16,7 @@ NewsBot 2.0 builds on our [midterm NewsBot](../../ITAI2373-NewsBot-Midterm) (95.
 
 | Module | What it does | Status |
 |---|---|---|
-| **A. Content analysis** | Category with confidence and explanation, tone and emotions over time, unusual news weeks, people/companies/places and how they connect, topics | Classification ✅ (ensemble, multi-label, batch), sentiment over time ✅, emotions ✅, unusual weeks ✅, relationships + knowledge graph ✅, topics TODO |
+| **A. Content analysis** | Category with confidence and explanation, tone and emotions over time, unusual news weeks, people/companies/places and how they connect, topics | Classification ✅ (ensemble, multi-label, batch), sentiment over time ✅, emotions ✅, unusual weeks ✅, relationships + knowledge graph ✅, topics ✅ (LDA + NMF, best topic count by coherence, clusters vs categories, topics over time, interactive charts) |
 | **B. Language understanding** | Article summaries, search by meaning, added context and insights | Summaries ✅ (extractive + BART, 3 lengths, headlines, multi-article), ROUGE on 2 reference sets ✅, semantic search ✅, query expansion ✅, article enhancement + insights ✅ |
 | **C. Multilingual** | Detect language, translate, compare coverage across languages | TODO |
 | **D. Conversation** | Ask questions like "Show me positive tech news from this week" | Intent classifier ✅ (6 intents), question details ✅ (category, tone, time period, names, topic), follow-ups ✅, two-part questions ✅, reply templates ✅ |
@@ -142,7 +142,7 @@ BBC News Summary is the same 2004–2005 BBC collection as our classification da
 | Unusual weeks | 4 of 62 weeks flagged (\|z\| ≥ 2). **Two match real events:** the week of the New York / New Jersey bombings and the Uri attack in Kashmir (Sept 2016), and the Ankara car bombing (Feb 2016). One looks like chance; one (Mar 2017) is a data side effect (one website, one week) |
 | Emotions | Half of news text is **neutral (50.9%)**; joy is the most common emotion (11.2%). **Politics has the most anger, disgust, fear and sadness** and the least joy; Entertainment and Sport have the most joy; Tech is the most neutral (64.6%) |
 | Entities and knowledge graph | From 2,000 English CC-News articles: **5,597 entities**, 21,501 links and **3,210 relationships** in 1,130 articles. Most mentioned: United States (374 articles), Donald Trump (181), India (170), United Kingdom (113), Hillary Clinton (87). Job titles give the most reliable relationships ("president of" 75, "minister of" 55, "director of" 38), e.g. James Comey → director of → FBI. Donald Trump and Hillary Clinton are directly linked in 48 articles (win, beat, lead) |
-| Topic modeling | TODO |
+| Topic modeling (BBC, 1,440 articles) | **NMF with 5 topics rediscovers BBC's 5 categories** without being told them: Economy & business, Politics, Film & TV, Sport, Technology. Clusters match the real categories with **91% purity** (adjusted Rand 0.79). LDA is weaker (87%, 0.71; it puts 61 Tech articles with Business). Coherence (c_v) is best at 15 topics for NMF (0.82, finer stories such as tennis, a Greek doping case, Yukos) and 5 for LDA (0.71). Topics over time on CC-News: see notebook 03 |
 | Summarization (ROUGE-1 / 2 / L, 200 articles each) | **Each method wins on its home ground.** BBC News Summary (copied-sentence references): **extractive 0.49 / 0.38 / 0.36**, Lead-3 0.44 / 0.36 / 0.35, BART 0.34 / 0.25 / 0.26. CNN/DailyMail (human-written): **BART 0.45 / 0.22 / 0.32**, Lead-3 0.40 / 0.18 / 0.25, extractive 0.31 / 0.11 / 0.19. BART's CNN/DM scores match the published ones (44.2 / 21.3 for R-1 / R-2). BART takes ~1 s per article on a T4 GPU |
 | Semantic search | 2,225 BBC articles encoded in 19 s. "Athletes failing drug tests" and "video game consoles" find 5/5 relevant stories; "people losing their jobs" finds job-loss stories that keyword search misses (keyword search returns a tennis match and phone recycling). All 5 articles most like an iPod story are about Apple or portable music |
 | Query expansion | Related words come from the articles' own vocabulary (film → movie, cinema, screenplay; election → voting, voters, ballot). After fixing the first version (duplicate words, wrong-sense WordNet synonyms), expansion never lowered results and helped a little (e.g. internet keyword search: share of top 10 in the right category 0.8 → 0.9). The gains are small because semantic search already understands related words |
@@ -196,6 +196,8 @@ Full details: [docs/individual_contributions.md](docs/individual_contributions.m
 - Follow-ups only look back one question, and only understand simple references ("what about...", "them", "it").
 - Names are matched anywhere in the text, ignoring capitals, so "Apple" also counts articles about the fruit.
 - A summary of several unrelated articles mostly describes one of them.
+
+- Topic names are made automatically from each topic's top words and a theme word list; a topic with no matching theme is named by its first three words. Coherence scores for NMF barely change between 5 and 15 topics (0.78–0.82), so the "best" count is a close call.
 
 TODO: limitations of the remaining modules, future improvements.
 

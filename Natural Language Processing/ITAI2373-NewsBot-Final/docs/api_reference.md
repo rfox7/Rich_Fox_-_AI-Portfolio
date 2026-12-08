@@ -94,6 +94,7 @@ Every `plot_*` chart below except the confusion matrix and category bars takes *
 | `save_figure(fig, name, folder=None, dpi=150)` | Path | Saves a matplotlib figure/axes as PNG or a plotly figure as HTML (plotly.js loaded from the internet, so files stay small) in `data/results/` |
 | `plot_knowledge_graph(graph, max_nodes=40, center=None, min_weight=2, interactive=False, save_as=None)` | Axes or plotly Figure | Network chart: node size = articles (relative to the largest), color = entity type, dark lines = relationships found; `center` zooms in on one entity. Draws the largest connected group and lists entities left without links underneath. Interactive: hover an entity for type and article count, or a line's midpoint for shared articles and relationships |
 | `plot_sentiment_timeline(timeline_df, group_col=None, value_col="avg_compound", interactive=False, save_as=None)` | Axes or plotly Figure | Line chart of a `track_sentiment_over_time()` result, one line per group; circles flagged periods in red if the table has an `anomaly` column. Interactive hover shows the number of articles and z-scores |
+| `plot_topic_coherence(scores, best=None, interactive=False, save_as=None)` | Axes or plotly Figure | Coherence vs number of topics; `scores` = `{k: score}` or `{"LDA": {...}, "NMF": {...}}`; best count circled |
 | `plot_topic_trends(topic_trends_df, topic_labels=None, kind="area", share=True, top_n=None, interactive=False, save_as=None)` | Axes or plotly Figure | Topic weight over time. Accepts wide (one column per topic) or long (`period`, `topic`, `weight`) tables. `kind="area"` stacks topics (with `share=True`, each period scaled to 100%); `"line"` draws one line per topic. `topic_labels` names topics (dict or list); `top_n` keeps the biggest |
 | `plot_confusion_matrix(cm, labels, title)` | Axes | Heatmap of a confusion matrix |
 | `plot_category_distribution(df, column="category")` | Axes | Bar chart of articles per category |
@@ -108,7 +109,8 @@ Every `plot_*` chart below except the confusion matrix and category bars takes *
 | `rouge_scores(reference, summary, detail=False)` | dict | ROUGE-1/2/L F1 (stemmed). With `detail=True`, precision, recall and F1 for each |
 | `rouge_table(references, systems)` | DataFrame | Average ROUGE per method; `systems = {"name": [summaries...]}`; adds `avg_words` |
 | `intent_accuracy(examples, intent_classifier, return_details=False)` | float (or float, DataFrame) | Share of `(question, intent)` pairs predicted correctly; details = question, expected, predicted, confidence, method, correct |
-| `topic_coherence`, `export_markdown_report` | – | TODO |
+| `topic_coherence(topic_words, tokenized_texts, coherence="c_v")` | float | Average c_v coherence of the topics (gensim; 0–1, higher = words really appear together) |
+| `export_markdown_report` | – | TODO |
 
 ## `src.language_models.summarizer.IntelligentSummarizer`
 
@@ -184,4 +186,23 @@ Actions: **search** (count + top 5), **summarize** (summary of the 5 best matche
 
 `describe(entities, results=None)`: "positive Tech articles mentioning Apple this week (…)".
 
-## TODO: TopicModeler, LanguageDetector, Translator, CrossLingualAnalyzer
+## `src.analysis.topic_modeler.TopicModeler`
+
+| Method | Returns | Description |
+|---|---|---|
+| `TopicModeler(n_topics=10, method="lda")` | – | `"lda"` (CountVectorizer word counts) or `"nmf"` (TF-IDF). News filler words (`TOPIC_EXTRA_STOPWORDS`) are removed |
+| `fit_transform(processed_texts)` | ndarray | Fits the model; returns one row per article, one column per topic. Sets automatic `topic_labels` |
+| `get_topic_words(topic_id, n_words=10)` / `all_topic_words(n_words=10)` | list | Top words, most important first |
+| `get_topic_names()` / `set_topic_names(names)` / `suggest_topic_names()` | dict | Short human names ("Politics: labour, election"); `set_topic_names` overrides any of them |
+| `topics_table(n_words=10)` | DataFrame | Per topic: name, top words, articles it leads, share |
+| `get_article_topics(processed_text)` | dict | Topic mix of one article (shares adding to 1), largest first |
+| `coherence(processed_texts)` | float | c_v coherence of the fitted topics |
+| `find_optimal_topics(processed_texts, topic_range=range(5, 16))` | dict | `{"best_n_topics", "scores"}` by c_v coherence (uses `evaluation.topic_coherence`); also `coherence_scores` |
+| `track_topic_trends(df, date_col="date", freq="W", min_articles=1, named=True)` | DataFrame | Average topic share per week/month (rows = period start); `df` must be the fitted articles in order. Article counts in `.attrs["n_articles"]` |
+| `cluster_articles(use_kmeans=False)` | array | Each article's strongest topic, or KMeans clusters on topic shares |
+| `compare_clusters(categories, clusters=None)` | dict | `crosstab`, `purity`, `adjusted_rand`, `nmi` against known categories |
+| `visualize_topics(output_html=None, n_words=8)` | str | Interactive plotly bar chart per topic saved to `data/results/topic_model_<method>.html` (small file; plotly loaded from the internet) |
+
+`suggest_topic_name(words)` (same module): "Theme: word, word" from `THEME_WORDS`, or the first three words.
+
+## TODO: LanguageDetector, Translator, CrossLingualAnalyzer

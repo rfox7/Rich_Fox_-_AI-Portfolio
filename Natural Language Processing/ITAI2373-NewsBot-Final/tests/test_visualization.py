@@ -10,7 +10,7 @@ import pytest  # noqa: E402
 
 from config import settings  # noqa: E402
 from src.utils.visualization import (plot_knowledge_graph, plot_sentiment_timeline,  # noqa: E402
-                                     plot_topic_trends, save_figure)
+                                     plot_topic_coherence, plot_topic_trends, save_figure)
 
 plotly = pytest.importorskip("plotly")
 
@@ -122,3 +122,12 @@ def test_knowledge_graph_center(graph):
     shown = {n for t in fig.data if t.mode == "markers+text" for n in t.text}
     assert "FBI" in shown and len(shown) == 3
     assert fig.layout.title.text == "Knowledge graph around FBI"
+
+
+def test_topic_coherence_chart(results_dir):
+    scores = {"NMF": {5: 0.80, 6: 0.82, 7: 0.79}, "LDA": {5: 0.71, 6: 0.68, 7: 0.67}}
+    ax = plot_topic_coherence(scores, save_as="coherence")
+    assert (results_dir / "coherence.png").exists()
+    assert any("best: 6" in t.get_text() for t in ax.texts) and any("best: 5" in t.get_text() for t in ax.texts)
+    fig = plot_topic_coherence({5: 0.5, 6: 0.6}, best=6, interactive=True)
+    assert any("best" in (t.name or "") and list(t.x) == [6] for t in fig.data)

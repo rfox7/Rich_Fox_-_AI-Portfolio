@@ -14,6 +14,7 @@
 
 | Area | What I did | Files |
 |---|---|---|
+| Topic modeling | First full version of `TopicModeler`: LDA and NMF, topic words, coherence-based topic count, topic trends, clustering, plotly topic chart; first version of notebook 03 | `src/analysis/topic_modeler.py`, `notebooks/03_Topic_Modeling.ipynb` |
 | TODO | | |
 
 ## Shared work
@@ -36,5 +37,6 @@ Claude (Anthropic) helped set up the project structure, move midterm code into m
 - language models (Module B, notebook 04): the extractive and BART summarizer, headlines and multi-article summaries in `src/language_models/summarizer.py`; `rouge_scores()` and `rouge_table()` in `src/utils/evaluation.py`; the BBC News Summary and CNN/DailyMail loaders in `src/data_processing/data_validator.py`; embeddings, semantic and keyword search, similar articles and query expansion in `src/language_models/embeddings.py`; `enhance_article()` and `generate_insights()` in `src/language_models/generator.py`; `tests/test_language_models.py`; and notebook 04
 - conversational interface (Module D, notebook 06): the intent classifier and its 168 example questions (`src/conversation/intent_classifier.py`, `intent_examples.py`), question details, follow-ups and two-part questions in `query_processor.py`, the reply templates in `response_generator.py`, `intent_accuracy()` in `src/utils/evaluation.py`, `tests/test_conversation.py`, and notebook 06
 - charts: `plot_topic_trends()`, `save_figure()`, the interactive plotly versions of the three charts in `src/utils/visualization.py`, `tests/test_visualization.py`, and the chart-saving cells in notebook 02
+- topic modeling, on top of Sergio's version: news filler-word removal, automatic topic names, `topic_coherence()` in `src/utils/evaluation.py` and its use in `find_optimal_topics()` (5–15 topics), `coherence()`, `topics_table()`, `compare_clusters()` (purity, adjusted Rand, NMI), scaled topic shares in `track_topic_trends()`, the smaller HTML chart, `plot_topic_coherence()`, `tests/test_topic_modeling.py` (2 tests switched on, 11 added), and the full notebook 03 workflow
 
 TODO: add any other AI help as it happens.

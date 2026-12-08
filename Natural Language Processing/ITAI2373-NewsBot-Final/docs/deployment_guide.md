@@ -16,7 +16,7 @@
    |---|---|
    | 01 Data Exploration | CPU |
    | 02 Classification, sentiment, emotions, entities | **T4 GPU** (emotion model) |
-   | 03 Topic Modeling | CPU |
+   | 03 Topic Modeling | CPU (about 15–20 min, mostly loading CC-News) |
    | 04 Language Models | **T4 GPU** (BART summaries, embeddings) |
    | 05 Multilingual | **T4 GPU** |
    | 06 Conversational Interface | **T4 GPU** (summaries, search vectors) |
@@ -72,7 +72,7 @@ Never put a real key in a notebook or any file in the repo.
 pytest
 ```
 
-Expected: **88 passed, 2 skipped**. In Colab: `!python -m pytest -q` after the setup cell.
+Expected: **102 passed**. In Colab: `!python -m pytest -q` after the setup cell.
 
 ## 7. Web app (bonus)
 
