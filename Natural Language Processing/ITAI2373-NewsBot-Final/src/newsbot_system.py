@@ -11,13 +11,24 @@ Usage:
     bot.analyze_article("Headline", "Article text ...")
 """
 
+from pathlib import Path
+import pandas as pd
+
 from config import settings
 from src.analysis.classifier import AdvancedNewsClassifier
 from src.analysis.sentiment_analyzer import SentimentEvolutionTracker
+from src.analysis.topic_modeler import TopicModeler
 from src.data_processing.text_preprocessor import TextPreprocessor
+from src.multilingual.language_detector import LanguageDetector
 from src.utils.logger import get_logger
 
 logger = get_logger(__name__)
+
+try:
+    from tqdm import tqdm
+except ImportError:
+    def tqdm(iterable, **kwargs):
+        return iterable
 
 
 class NewsBot2System:
@@ -27,7 +38,7 @@ class NewsBot2System:
     crashing, so the system works at every stage of development.
     """
 
-    def __init__(self, load_ner: bool = True):
+    def __init__(self, load_ner: bool = True, n_topics: int = settings.N_TOPICS):
         self.preprocessor = TextPreprocessor()
         self.sentiment = SentimentEvolutionTracker()
         self.classifier = AdvancedNewsClassifier(self.preprocessor, self.sentiment)
@@ -40,19 +51,26 @@ class NewsBot2System:
             except (ImportError, OSError) as err:
                 logger.warning("NER disabled: %s", err)
 
-        # TODO: create these as each module is finished
-        self.topic_modeler = None      # src.analysis.topic_modeler.TopicModeler
+        # Connected finished modules
+        self.topic_modeler = self._safe("TopicModeler init", TopicModeler, n_topics=n_topics)
+        self.language_detector = self._safe("LanguageDetector init", LanguageDetector)
+
+        # Remaining optional modules not yet wired
         self.summarizer = None         # src.language_models.summarizer.IntelligentSummarizer
         self.search_engine = None      # src.language_models.embeddings.SemanticSearchEngine
         self.enhancer = None           # src.language_models.generator.ContentEnhancer
-        self.language_detector = None  # src.multilingual.language_detector.LanguageDetector
         self.translator = None         # src.multilingual.translator.Translator
         self.query_processor = None    # src.conversation.query_processor.QueryProcessor
 
     # ------------------------------------------------------------------
     def train_classifier(self, df):
         """Train the category classifier on a DataFrame with title/content/category."""
-        return self.classifier.train(df["title"], df["content"], df["category"])
+        result = self.classifier.train(df["title"], df["content"], df["category"])
+        if self.topic_modeler is not None and getattr(self.topic_modeler, "model", None) is None:
+            texts = (df["title"].fillna("") + " " + df["content"].fillna("")).tolist()
+            processed = [self.preprocessor.preprocess(t) for t in texts]
+            self._safe("TopicModeler fit", self.topic_modeler.fit_transform, processed)
+        return result
 
     @staticmethod
     def _safe(step_name, func, *args, **kwargs):
@@ -77,7 +95,8 @@ class NewsBot2System:
                          if self.entity_mapper else None),
             "topics": (self._safe("Topics", self.topic_modeler.get_article_topics,
                                   self.preprocessor.preprocess(full_text))
-                       if self.topic_modeler else None),
+                       if self.topic_modeler and getattr(self.topic_modeler, "model", None) is not None
+                       else None),
             "summary": (self._safe("Summary", self.summarizer.summarize_article, content)
                         if self.summarizer else None),
             "language": (self._safe("Language", self.language_detector.detect_language, content)
@@ -104,12 +123,29 @@ class NewsBot2System:
             if keys:
                 insights.append("Key people/organizations/places: "
                                 + ", ".join(list(dict.fromkeys(keys))[:3]))
+        topics = results.get("topics")
+        if topics:
+            top_topic_id, top_prob = next(iter(topics.items()))
+            insights.append(f"Top topic: Topic {top_topic_id} ({top_prob:.0%})")
+        lang = results.get("language")
+        if lang:
+            insights.append(f"Language: {lang.get('language')} ({lang.get('confidence', 0):.0%})")
         return insights
 
     def batch_analysis(self, df) -> list:
-        """TODO: Analyze many articles with a progress bar (tqdm) and per-article
-        error handling; use batch NER for speed."""
-        raise NotImplementedError("TODO: batch analysis")
+        """Analyze many articles with a progress bar (tqdm) and per-article error handling."""
+        records = []
+        for idx, row in tqdm(df.iterrows(), total=len(df), desc="Analyzing articles"):
+            title = str(row.get("title", "") or "")
+            content = str(row.get("content", "") or "")
+            try:
+                res = self.analyze_article(title, content)
+                res["index"] = idx
+                records.append(res)
+            except Exception as err:
+                logger.error("Batch item %s failed: %s", idx, err)
+                records.append({"index": idx, "title": title, "error": str(err), "insights": []})
+        return records
 
     def process_query(self, user_query: str) -> str:
         """Answer a natural-language question through the conversational module."""
@@ -118,6 +154,39 @@ class NewsBot2System:
         return self.query_processor.process_query(user_query)
 
     def generate_insights_report(self, df, report_type: str = "comprehensive") -> dict:
-        """TODO: Collection-level report: category mix, sentiment trends, top topics,
-        top entities, cross-language comparison. Save with src.utils.export."""
-        raise NotImplementedError("TODO: insights report")
+        """Collection-level report: category mix, sentiment trends, top topics, language mix."""
+        report = {
+            "report_type": report_type,
+            "total_articles": int(len(df)),
+            "category_mix": (
+                df["category"].value_counts().to_dict() if "category" in df.columns else {}
+            ),
+            "topic_summary": {},
+            "language_mix": {},
+        }
+
+        if self.topic_modeler is not None and getattr(self.topic_modeler, "model", None) is not None:
+            report["topic_summary"] = {
+                tid: self.topic_modeler.get_topic_words(tid, n_words=6)
+                for tid in range(self.topic_modeler.n_topics)
+            }
+
+        if self.language_detector is not None and "content" in df.columns:
+            sample_texts = df["content"].fillna("").astype(str).head(100).tolist()
+            lang_res = self.language_detector.detect_batch(sample_texts)
+            lang_counts = {}
+            for item in lang_res:
+                code = item.get("language", "unknown")
+                lang_counts[code] = lang_counts.get(code, 0) + 1
+            report["language_mix"] = lang_counts
+
+        try:
+            out_dir = Path(settings.RESULTS_DIR) if hasattr(settings, "RESULTS_DIR") else Path("data/results")
+            out_dir.mkdir(parents=True, exist_ok=True)
+            report_path = out_dir / "newsbot2_insights_report.json"
+            pd.Series(report, dtype="object").to_json(report_path, indent=2)
+            report["saved_to"] = str(report_path)
+        except Exception as err:
+            logger.warning("Could not save insights report: %s", err)
+
+        return report
