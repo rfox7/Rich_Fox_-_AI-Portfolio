@@ -448,6 +448,19 @@ First-run values in brackets.
 - spaCy labels Bielefeld, Düsseldorf and the Bernabéu stadium as people.
 - Cristiano Ronaldo was flagged only because the 2,000-article English sample rarely mentions him.
 
+**The same story in different languages (`compare_story_coverage`, third run):**
+- **By date** (closest article in each language within 3 days, similarity ≥ 0.6): it searched ~8,000 articles in 28 s, and all 8 top matches are really the same story. Examples:
+  - Carrie Fisher's death, English/German, 0.82
+  - Shimon Peres's death, English/Italian
+  - Pope Francis's encyclical, English/Italian
+  - The failed coup in Turkey, in three languages
+  - Mexico's president cancelling a meeting with Trump, English/Spanish
+- **The same event can be told very differently.**
+  - Carrie Fisher: an English tribute (tone −0.01) vs a German death report (−0.47).
+  - Peres: English covers Hamas celebrating his death, Italian covers the funeral.
+- **Tone doesn't lean one way per language** across these stories (German is more negative on two, English on the Turkey bombings). So the Spanish negativity in the comparison above comes from which stories are picked, not from how a shared story is told.
+- **By question,** it finds the right topic but not always the same event, because the sample is small and no dates are used. "Terror attacks in Paris" returned the Berlin, Brussels and Barcelona-arrest stories, and "refugees arriving in Europe" returned an English hostel guide at 0.43. A cut-off of about 0.5 would be better than 0.35.
+
 ---
 
 ## 9. Testing
@@ -503,5 +516,6 @@ First-run values in brackets.
 - MarianMT changes names ("Buzzati" → "Buizzati"), translates idioms word for word, garbles ALL-CAPS text and still sometimes drops a sentence.
 - The Wikipedia relevance check can pass a wrong page from the same region ("Congreso" → a Chilean band); spaCy's English model mislabels foreign places and venues as people.
 - With 400 short articles, one broad topic takes 24–35% of each language, so the topic shares are less stable than tone.
+- Story matching by question has no date filter and a low cut-off (0.35), so it can return a different event on the same subject, or an unrelated article when a language has nothing close.
 
 TODO: limitations of the remaining modules.
