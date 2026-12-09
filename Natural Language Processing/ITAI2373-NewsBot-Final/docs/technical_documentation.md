@@ -1,8 +1,7 @@
 # NewsBot 2.0 – Technical Documentation
 
-> Source for `FP_TechnicalDoc_[SubmitterName]_[GroupName]_ITAI2373.pdf`.
-> Required sections: architecture, API reference, installation guide, configuration manual.
-> Sections marked TODO are filled in as the remaining modules are finished.
+> Also submitted as `reports/FP_TechnicalDoc_RichFox_SanchezFox_ITAI2373.pdf`; the API reference ([api_reference.md](api_reference.md)) is its appendix.
+> Contents: overview, architecture, data, design decisions, installation, configuration, API reference, evaluation results, testing, limitations and ethics.
 
 **Team:** Sergio Sanchez & Richard Fox · ITAI 2373 · Houston City College · December 2026
 
@@ -68,13 +67,13 @@ It grows out of our midterm NewsBot, which classified BBC News articles with 95.
 | Entities and relationships | `src/analysis/ner_extractor.py` | 5, 8 | Named entities, who-did-what relationships, knowledge graph, connections | ✅ |
 | Topics | `src/analysis/topic_modeler.py` | 9 | LDA/NMF topics, human names, best topic count by c_v coherence, topics over time, clusters vs categories, interactive chart | ✅ |
 | Summaries | `src/language_models/summarizer.py` | 10 | Extractive and BART summaries (3 lengths), multi-article summary, headlines | ✅ |
-| Search | `src/language_models/embeddings.py` | 10 | Embeddings (saved to disk), search by meaning, similar articles, keyword search for comparison, query expansion | ✅ (clustering TODO, optional) |
-| Enhancement and insights | `src/language_models/generator.py` | 10–11 | Related articles, entity background, tone vs. category; plain-English findings across many articles | ✅ |
+| Search | `src/language_models/embeddings.py` | 10 | Embeddings (saved to disk), search by meaning, similar articles, keyword search for comparison, query expansion, story clusters (KMeans on the embeddings) | ✅ |
+| Enhancement and insights | `src/language_models/generator.py` | 10–11 | Related articles, entity background, tone vs. category; plain-English findings across many articles; information gaps in a topic's coverage | ✅ |
 | ROUGE | `src/utils/evaluation.py` | 10 | ROUGE-1/2/L per summary and averaged per method | ✅ |
 | Multilingual | `src/multilingual/` | 11 | Language detection (confidence, reliable flag, accuracy report), MarianMT translation in chunks, back-translation quality (BLEU, chrF, embedding similarity), cross-language comparison, cultural context, the same story in different languages | ✅ |
 | Conversation | `src/conversation/` | 12 | Intent classifier, question details, follow-ups, two-part questions, reply templates | ✅ |
 | Charts | `src/utils/visualization.py` | – | Confusion matrix, tone timeline (unusual weeks circled), topic trends, knowledge graph (sizes scaled to the largest entity; unlinked entities listed underneath). Each also as an interactive plotly page; `save_as` writes PNG/HTML to `data/results/` | ✅ |
-| Web app | `app/build_data.py`, `app/web.py`, `notebooks/08_Web_App.ipynb` | – | Gradio page with Analyze, Chat and About tabs; runs on your own computer (no GPU needed) or inside Colab (notebook 08, private); loads a saved build in seconds | ✅ |
+| Web app | `app/build_data.py`, `app/web.py`, `notebooks/08_Web_App.ipynb` | – | Gradio page with Analyze, Chat, Explore (story groups, coverage gaps) and About tabs; runs on your own computer (no GPU needed) or inside Colab (notebook 08, private); loads a saved build in seconds | ✅ |
 
 ---
 
@@ -124,7 +123,6 @@ The Kaggle zip holds every file twice (two nested copies), so the loader keeps o
 | **Merge a lone surname into the matching full name** | Articles say "Donald Trump" once, then "Trump". When several people share a surname (Donald, Ivanka and Eric Trump), it goes to the one mentioned at least 3× more than the next; close calls and place names are never merged. |
 | **Clean up entity names before building the graph** | The first real run showed the same place under four names ("US", "U.S", "United States", "America"), photo credits ("Brendan McDermid / Reuters") and a website's own name on every page ("Automotive World", 104 articles). Spelling variants are mapped to one name, credits and links are dropped, and a site's own name is ignored on its own pages. |
 | **English only for sentiment, emotions and relationships** | VADER, the emotion model and `en_core_web_sm` are English models. Other languages need translating first (notebook 05). |
-
 | **Load BART with `AutoModelForSeq2SeqLM` + `generate()`**, not `pipeline("summarization")` | Transformers v5 (what Colab installs) removed the summarization and translation pipelines. Loading the model directly works on v4 and v5. BART-large-CNN's own settings (4 beams, length penalty 2.0, no repeated 3-word phrases) are passed explicitly. |
 | **Extractive fallback = sum of TF-IDF word weights per sentence**, top sentences kept in original order | Needs no download or GPU, so summaries still work if BART can't load or runs out of memory. TF-IDF is fitted on the article's own sentences, so words that matter in this article score highest. |
 | **Three summary lengths** (brief 20–60, balanced 40–120, detailed 80–200 new tokens; extractive 1 / 3 / 5 sentences) | Matches the requirement for adjustable length. Very short inputs get a smaller limit so BART doesn't pad. |
@@ -177,7 +175,31 @@ The Kaggle zip holds every file twice (two nested copies), so the loader keeps o
 
 ## 5. Installation
 
-See [deployment_guide.md](deployment_guide.md).
+Full steps, speeds and troubleshooting: [deployment_guide.md](deployment_guide.md).
+
+**Data (both from Kaggle, free account):**
+- `BBC News Train.csv` from [BBC News Classification](https://www.kaggle.com/competitions/learn-ai-bbc/data): every notebook asks for it.
+- [BBC News Summary](https://www.kaggle.com/datasets/pariza/bbc-news-summary) zip: notebook 04 only.
+- CC-News and CNN/DailyMail download from Hugging Face automatically.
+
+**Google Colab (recommended)**
+1. Open a notebook from the README's **Open in Colab** badges.
+2. Choose **Runtime → Change runtime type → T4 GPU** for notebooks 02 and 04–08; 01 and 03 run on a CPU.
+3. Run the first cell. It clones the repo (or updates an existing copy), installs `requirements.txt`, downloads the spaCy model and NLTK data, and asks for `BBC News Train.csv`.
+4. **Runtime → Run all.**
+
+**Your own computer** (Python 3.10–3.12; 3.12 recommended)
+```
+python -m venv .venv
+.venv\Scripts\activate            # macOS/Linux: source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m spacy download en_core_web_sm
+```
+Then put `BBC News Train.csv` in `data/raw/` and run `pytest` (147 tests). Open the notebooks with `jupyter notebook notebooks/`.
+
+**Web app:** in Colab, notebook 08. Locally, `python -m app.build_data` once (~15–25 min), then `python -m app.web` (http://127.0.0.1:7860), or `run_app.bat` on Windows. No GPU needed.
+
+**Requirements:** pandas, numpy, scikit-learn, joblib, nltk, spacy, gensim, pyLDAvis, huggingface_hub, pyarrow, transformers, torch, sentence-transformers, sentencepiece, sacremoses, sacrebleu, rouge-score, langdetect, networkx, matplotlib, seaborn, plotly, wordcloud, gradio, jupyter, pytest (minimum versions in `requirements.txt`).
 
 ---
 
@@ -187,12 +209,19 @@ All settings are in `config/settings.py`. The ones most likely to be changed:
 
 | Setting | Default | What it controls |
 |---|---|---|
+| `PROJECT_ROOT`, `DATA_DIR`, `RAW_DATA_DIR`, `PROCESSED_DATA_DIR`, `MODELS_DIR`, `RESULTS_DIR` | project folder, `data/`, `data/raw`, `data/processed`, `data/models`, `data/results` | Where data, saved models (incl. the web app's build in `data/models/newsbot_app`) and results go |
+| `BBC_DATASET_PATH` | `data/raw/BBC News Train.csv` | The BBC training data |
+| `MIN_TOKEN_LENGTH` | 3 | Shorter words are dropped when cleaning text |
 | `LOW_CONFIDENCE_THRESHOLD` | 0.70 | Below this confidence, an article is flagged for human review |
 | `TFIDF_MAX_FEATURES`, `TFIDF_NGRAM_RANGE` | 3000, (1, 2) | Size of the classifier's vocabulary; single words and two-word phrases |
+| `TFIDF_MIN_DF`, `TFIDF_MAX_DF` | 3, 0.85 | A word must appear in at least 3 articles and at most 85% of them |
 | `TEST_SIZE`, `CV_FOLDS`, `RANDOM_STATE` | 0.20, 5, 42 | Train/test split, cross-validation folds, repeatable results |
-| `SENTIMENT_POSITIVE_THRESHOLD` / `NEGATIVE` | +0.05 / −0.05 | Cutoffs for positive / neutral / negative |
+| `SENTIMENT_POSITIVE_THRESHOLD`, `SENTIMENT_NEGATIVE_THRESHOLD` | +0.05, −0.05 | Cutoffs for positive / neutral / negative |
 | `EMOTION_MODEL`, `EMOTION_MAX_SENTENCES` | `j-hartmann/emotion-english-distilroberta-base`, 5 | Emotion model and how many sentences per article it reads |
 | `SPACY_MODEL` | `en_core_web_sm` | spaCy model for entities and parsing |
+| `KEY_ENTITY_LABELS` | PERSON, ORG, GPE | Entity types shown as an article's "key" people, organizations and places |
+| `ENTITY_ALIASES` | US/USA/America → United States, UK/Britain → United Kingdom, EU, UN | Different spellings merged into one name |
+| `GRAPH_SURNAME_DOMINANCE` | 3 | A lone surname ("Trump") is merged into the most-mentioned full name if it is mentioned at least 3× as often as the next one |
 | `GRAPH_ENTITY_LABELS` | PERSON, ORG, GPE, LOC, FAC, EVENT, PRODUCT | Entity types used for relationships and the graph |
 | `GRAPH_MAX_ENTITIES_PER_ARTICLE`, `GRAPH_MIN_MENTIONS` | 10, 2 | Keeps the knowledge graph readable |
 | `SUPPORTED_LANGUAGES` | en, es, de, it | Languages loaded from CC-News |
@@ -206,18 +235,31 @@ All settings are in `config/settings.py`. The ones most likely to be changed:
 | `WIKIPEDIA_MIN_SIMILARITY` | 0.25 | A Wikipedia summary must be at least this close in meaning to the article to be shown |
 | `QUERY_EXPANSION_VOCAB_SIZE`, `DUPLICATE_SIMILARITY` | 5000, 0.98 | Words considered for query expansion; above this similarity two articles count as copies |
 | `BBC_SUMMARY_PATH`, `CNN_DM_REPO`, `CNN_DM_TEST_FILE` | `data/raw/bbc-news-summary.zip`, `abisee/cnn_dailymail`, `3.0.0/test-…parquet` | Reference-summary data |
+| `DEFAULT_TARGET_LANGUAGE` | "en" | Language articles are translated into |
 | `TRANSLATION_MODEL_PATTERN` | `Helsinki-NLP/opus-mt-{src}-{tgt}` | Translation models |
 | `TRANSLATION_MAX_TOKENS_PER_CHUNK`, `TRANSLATION_BATCH_SIZE`, `TRANSLATION_MAX_CHARS` | 200, 16, 2500 | Chunk size (MarianMT reads ~512 tokens), chunks per GPU batch, characters of each article translated |
 | `MULTILINGUAL_EMBEDDING_MODEL` | `paraphrase-multilingual-MiniLM-L12-v2` | Meaning similarity across languages (translation quality) |
 | `LANGUAGE_MIN_RELIABLE_CHARS`, `LANGUAGE_MIN_CONFIDENCE` | 50, 0.80 | Below either, a detected language is flagged unreliable |
 | `INTENT_MIN_CONFIDENCE`, `TOPIC_MIN_SIMILARITY`, `SUMMARY_MAX_ARTICLES`, `RECENT_DAYS` | 0.40, 0.30, 5, 30 | Conversation: when keyword rules decide the intent; how close an article must be to a question's topic; articles read for a summary answer; what "recent" means |
+| `SUPPORTED_INTENTS`, `MAX_SEARCH_RESULTS` | search, summarize, analyze, compare, explain, help; 5 | What the conversation understands; results per search |
 | `NEWS_API_KEY`, `HF_TOKEN`, `NEWSBOT_LOG_LEVEL` | read from environment variables | Never stored in the repo |
 
 ---
 
 ## 7. API reference
 
-See [api_reference.md](api_reference.md).
+Every public class, method and function, with its arguments and what it returns, is in [api_reference.md](api_reference.md) (the appendix of the PDF). The main entry point is `src.newsbot_system.NewsBot2System`:
+
+| Method | What it does |
+|---|---|
+| `train_classifier(df)` | Trains the category classifier and topic model on BBC News |
+| `index_articles(df)` | Loads a collection for search, the knowledge graph, insights and chat |
+| `analyze_article(title, content)` | Full analysis of one article (any of the 4 languages): 14 sections plus timings |
+| `batch_analysis(df)` / `results_table(records)` | Many articles, with batched GPU steps; one row per article |
+| `generate_insights_report(df, records)` | Collection report saved as JSON, Markdown and CSV |
+| `process_query(question)` | Answers a plain-English question |
+| `save()` / `NewsBot2System.load()` | Saves the trained system; loads it in seconds (web app) |
+| `benchmark(df)` | Times each step on 100 articles |
 
 ---
 
@@ -555,4 +597,13 @@ First-run values in brackets.
   - Loading CC-News costs ~14 min per session.
 - Story matching by question has no date filter and a low cut-off (0.35), so it can return a different event on the same subject, or an unrelated article when a language has nothing close.
 
-TODO: limitations of the remaining modules.
+**Story clusters and coverage gaps**
+- Clusters depend on the number of groups chosen. The silhouette score can pick it, but on news it is usually low whatever the count (topics overlap), so the choice is a judgement call.
+- A "gap" in a ~2,000-article sample can just be chance (a website with 20 articles may simply not have covered a topic). The app says so next to every result.
+- Topic articles are found by meaning with a fixed cut-off (`TOPIC_MIN_SIMILARITY`, 0.30). Too low pulls in loosely related stories; too high misses some.
+- These two features weren't part of a notebook run, so this document reports no results for them. They are covered by unit tests and shown in the web app's Explore tab.
+
+**Web app**
+- It runs on one computer (or one Colab session) for one user. The conversation's memory is shared by everyone using the same running app.
+- On a CPU, the AI summary (~10–15 s) and translation (~5 s) are slow. The defaults avoid them unless asked.
+- Building the app data takes 15–25 minutes once. On Windows 11, Smart App Control can block Python libraries (see the deployment guide).

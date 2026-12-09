@@ -24,7 +24,7 @@ def saved(sample_df, monkeypatch, tmp_path):
 def load(folder, monkeypatch):
     # the reloaded bot must not encode anything again - a stand-in model that would fail
     monkeypatch.setattr("src.language_models.embeddings.SemanticSearchEngine._load_model",
-                        lambda self: setattr(self, "model", self.model or FakeEncoder()))
+                        lambda self: (setattr(self, "model", self.model or FakeEncoder()), self.model)[1])
     bot = NewsBot2System.load(folder, load_ner=False, use_transformers=False)
     bot.translator.translate_batch = fake_translate_batch
     return bot
@@ -106,3 +106,13 @@ def test_page_builds(saved, monkeypatch):
     page = web.build_ui(bot)
     assert type(page).__name__ == "Blocks"
     assert "News collection" in web.about_md(bot)
+
+
+def test_explore_tab(saved, monkeypatch):
+    bot = load(saved[1], monkeypatch)
+    table = web.story_groups(bot, 3)
+    assert table["articles"].sum() == len(bot.articles) and len(table) == 3
+    assert {"described by", "example headlines", "main subject"} <= set(table.columns)
+    md = web.coverage_gaps(bot, "bank rates")
+    assert md.startswith('**"bank rates"**') and "- " in md
+    assert "Type a topic" in web.coverage_gaps(bot, "  ")

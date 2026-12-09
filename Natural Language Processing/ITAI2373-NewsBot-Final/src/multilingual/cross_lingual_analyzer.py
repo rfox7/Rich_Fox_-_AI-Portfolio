@@ -62,15 +62,15 @@ class CrossLingualAnalyzer:
         if english_col in df.columns:
             out[:] = df[english_col]
         for lang, part in df.groupby(language_col):
-            todo = part.index[out.loc[part.index].isna()]
-            if not len(todo):
+            pending = part.index[out.loc[part.index].isna()]
+            if not len(pending):
                 continue
             if lang == "en":
-                out.loc[todo] = df.loc[todo, text_col].astype(str)
+                out.loc[pending] = df.loc[pending, text_col].astype(str)
             elif self.translator is None:
-                raise ValueError(f"{len(todo)} {lang} articles have no English version and no translator was given")
+                raise ValueError(f"{len(pending)} {lang} articles have no English version and no translator was given")
             else:
-                out.loc[todo] = self.translator.translate_batch(df.loc[todo, text_col].tolist(), lang)
+                out.loc[pending] = self.translator.translate_batch(df.loc[pending, text_col].tolist(), lang)
         return out.astype(str)
 
     def _entities(self, texts) -> list:

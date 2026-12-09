@@ -1,11 +1,9 @@
 # NewsBot 2.0 – API Reference
 
-> Every finished class and function, with what it returns. Full details are in each function's docstring.
+> Every public class, method and function, with its arguments and what it returns. Full details are in each function's docstring. Appendix to the technical documentation.
 
 ## `src.newsbot_system.NewsBot2System`
 
-| Method | Returns | Description |
-|---|---|---|
 `NewsBot2System(load_ner=True, use_transformers=True, n_topics=10, topic_method="nmf", device=None)` fills every slot with the finished class: `preprocessor`, `classifier`, `sentiment`, `entity_mapper`, `topic_modeler`, `summarizer`, `search_engine`, `enhancer`, `language_detector`, `translator`, `cross_lingual`, `intent_classifier`, `query_processor`. Big models load the first time they're used. `use_transformers=False` means extractive summaries and no emotions (fast, no downloads); `device="cpu"`/`"cuda"` forces a device.
 
 | Method | Returns | Description |
@@ -20,6 +18,7 @@
 | `process_query(user_query)` | str | Answers a plain-English question about the indexed articles (needs `index_articles` first) |
 | `save(folder=None)` | Path | Saves what takes long to build to `data/models/newsbot_app/` (git-ignored): `classifier.joblib`, `topic_model.joblib`, `articles.pkl` (indexed collection), `embeddings.npy`, `knowledge_graph.joblib`, `info.json`. Pretrained models aren't saved |
 | `NewsBot2System.load(folder=None, **kwargs)` | NewsBot2System | Loads a saved system in seconds, ready for analysis, search and chat; `kwargs` go to the constructor (e.g. `device="cpu"`). `info` holds `info.json` |
+| `generate_article_insights(results)` | list | Plain-English insights for one `analyze_article` result (language, category or review flag, tone, emotion, key names, a relationship, main topic, most similar article, names needing context, failed steps) |
 | `benchmark(df, n=100, steps=(...), translation_language=None, max_seconds_per_step=600)` | DataFrame | Times classification, NER, summary, translation and search on `n` articles (see `src.utils.benchmark`) |
 
 ## `app` - local web app
@@ -31,7 +30,13 @@
 | `python -m app.web [--port 7860] [--cpu] [--no-browser] [--folder ...]` | – | Starts the Gradio page on http://127.0.0.1:7860 (local only, `share=False`) |
 | `app.web.analyze(bot, title, content, ai_summary=False, emotions=True, background=False)` | tuple | What the Analyze tab shows: overview (Markdown), category probabilities, summary, highlighted names, details, insights, English translation |
 | `app.web.chat(bot, message, history)` | (list, str) | Adds the question and answer to the chat history (role/content messages) |
-| `app.web.build_ui(bot)` | gr.Blocks | The page: Analyze, Chat and About tabs |
+| `app.web.story_groups(bot, n_groups=8)` | DataFrame | Explore tab: `cluster_similar_content()` as a readable table (articles, describing words, example headlines, main subject, tone) |
+| `app.web.coverage_gaps(bot, topic)` | str | Explore tab: `detect_information_gaps()` as Markdown |
+| `app.web.build_ui(bot)` | gr.Blocks | The page: Analyze, Chat, Explore and About tabs |
+| `app.web.load_bot(folder=None, device=None)` | NewsBot2System | `NewsBot2System.load()` for the app |
+| `app.web.new_conversation(bot)` | (list, str) | Clears the chat and the conversation memory |
+| `app.web.about_md(bot)` | str | The About tab: what's loaded, speeds on this computer, limits |
+| `app.web.main(argv=None)` / `app.build_data.main(argv=None)` | – | The command-line entry points behind `python -m app.web` / `python -m app.build_data` |
 
 ## `src.utils.benchmark`
 
@@ -54,6 +59,7 @@
 | `shared_months(languages, min_articles_per_month=500, start_date=None, end_date=None)` | list | Months every language covers with enough articles |
 | `DataValidator().remove_duplicates(df, column="content")` | (DataFrame, int) | Drops duplicate articles; returns how many were removed |
 | `DataValidator().report(df)` | dict | Rows, missing values, empty and duplicate articles, average words, whether there are dates |
+| `DataValidator().check_columns(df)` | list | Required columns (`title`, `content`, `category`) that are missing |
 
 ## `src.data_processing.text_preprocessor.TextPreprocessor`
 
@@ -62,6 +68,7 @@
 | `clean_text(text, keep_case=False)` | str | Removes HTML, links, emails, numbers and symbols; lowercases unless `keep_case=True` (use that before NER) |
 | `preprocess(text)` | str | Clean, split into words, drop stopwords and short words, lemmatize |
 | `preprocess_series(texts)` | list | `preprocess` for many texts |
+| `download_nltk_data()` (module function) | None | Downloads the NLTK packages NewsBot needs (stopwords, WordNet, VADER, tokenizers); safe to call more than once |
 
 ## `src.data_processing.feature_extractor.FeatureExtractor`
 
@@ -107,14 +114,13 @@
 | `extract_syntactic_features(text)` | dict | Subjects, objects, noun phrases |
 | `extract_relationships(text, labels=None)` | list | (entity, relation, entity) triples from the dependency parse: subject–verb–object ("Microsoft acquired LinkedIn" → acquire), passive "by", prepositions ("meet with"), "agreed to buy", job titles ("Apple CEO Tim Cook" → ceo of). Each dict: `source`, `source_label`, `relation`, `target`, `target_label`, `sentence` |
 | `build_knowledge_graph(texts, article_ids=None, sources=None, labels=None, max_entities_per_article=10, min_mentions=2)` | networkx.Graph | Nodes = entities (`label`, `articles`); edges = same article (`weight` = number of articles, `article_ids`) plus any `relations` found. Merges a lone surname into the matching full name ("Trump" → "Donald Trump"; if several people share it, only when one is mentioned 3× more than the next). With `sources`, ignores a website's own name on its own pages. Also sets `.relationships` (DataFrame of all triples with `article_id`) |
+| `clean_name(text)` | str | Tidies an entity name: drops a leading "the", a trailing "'s" and extra spaces |
 | `canonical_name(text)` | str | Tidied entity name: drops "the" and "'s", maps spelling variants to one name (`settings.ENTITY_ALIASES`, e.g. "U.S." → "United States"), returns "" for photo credits and links |
 | `find_entity_connections(graph, entity1, entity2)` | dict or None | Shortest chain of links: `source`, `target`, `hops`, `path`, `steps` (`from`, `to`, `articles_together`, `relations`). Names matched ignoring case or partly; `ValueError` with suggestions if a name isn't found; `None` if not connected |
 | `top_entities(graph, n=15, label=None)` | DataFrame | Most-mentioned entities with type, number of articles and number of connections |
 
 ## `src.utils.visualization`
 
-| Function | Returns | Description |
-|---|---|---|
 Every `plot_*` chart below except the confusion matrix and category bars takes **`interactive=False`** (True = a plotly figure with hover details instead of a matplotlib chart) and **`save_as=None`** (a file name without extension: saves `data/results/<name>.png`, or `.html` when interactive).
 
 | Function | Returns | Description |
@@ -126,6 +132,12 @@ Every `plot_*` chart below except the confusion matrix and category bars takes *
 | `plot_topic_trends(topic_trends_df, topic_labels=None, kind="area", share=True, top_n=None, interactive=False, save_as=None)` | Axes or plotly Figure | Topic weight over time. Accepts wide (one column per topic) or long (`period`, `topic`, `weight`) tables. `kind="area"` stacks topics (with `share=True`, each period scaled to 100%); `"line"` draws one line per topic. `topic_labels` names topics (dict or list); `top_n` keeps the biggest |
 | `plot_confusion_matrix(cm, labels, title)` | Axes | Heatmap of a confusion matrix |
 | `plot_category_distribution(df, column="category")` | Axes | Bar chart of articles per category |
+
+## `src.utils.logger`
+
+| Function | Returns | Description |
+|---|---|---|
+| `get_logger(name)` | logging.Logger | Logger with the project's format; level from the `NEWSBOT_LOG_LEVEL` environment variable (default INFO) |
 
 ## `src.utils.evaluation` and `src.utils.export`
 
@@ -146,7 +158,7 @@ Every `plot_*` chart below except the confusion matrix and category bars takes *
 
 | Method | Returns | Description |
 |---|---|---|
-| `IntelligentSummarizer(model_name=settings.SUMMARIZER_MODEL, use_transformer=True)` | – | BART loads on first use (~1.6 GB). `use_transformer=False` = extractive only |
+| `IntelligentSummarizer(model_name=settings.SUMMARIZER_MODEL, use_transformer=True, device=None)` | – | `device`: "cpu"/"cuda" (default: GPU if there is one). Switching `use_transformer` off also stops an already-loaded BART from being used. BART loads on first use (~1.6 GB). `use_transformer=False` = extractive only |
 | `summarize_extractive(text, n_sentences=3)` | str | The n sentences with the highest total TF-IDF weight, in original order. No GPU or download |
 | `summarize_article(text, summary_type="balanced")` | str | BART summary: `"brief"`, `"balanced"` or `"detailed"`. Input cut to 1,024 tokens. Falls back to extractive (1 / 3 / 5 sentences) if BART can't load or fails |
 | `summarize_many(texts, summary_type="balanced", batch_size=8)` | list | Same, for many articles in GPU batches |
@@ -161,13 +173,13 @@ Every `plot_*` chart below except the confusion matrix and category bars takes *
 
 | Method | Returns | Description |
 |---|---|---|
-| `SemanticSearchEngine(model_name=settings.EMBEDDING_MODEL, model=None)` | – | MiniLM loads on first use; `model` lets tests pass a stand-in |
+| `SemanticSearchEngine(model_name=settings.EMBEDDING_MODEL, model=None, device=None)` | – | MiniLM loads on first use; `model` lets tests pass a stand-in; `device` "cpu"/"cuda" |
 | `encode_documents(texts, documents=None, cache_name=None, show_progress_bar=True)` | ndarray | One normalized 384-number vector per article. `documents` (DataFrame, same order) adds titles/categories to results. `cache_name` saves to `data/processed/embeddings_<name>.npz` and reuses it if the model and texts are unchanged |
 | `semantic_search(query, top_k=5, expand=False, skip_duplicates=True)` | list of dict | `expand=True` mixes in the added words' vector (the query counts `ORIGINAL_QUERY_WEIGHT`× as much). Closest articles: `rank`, `index` (row), `score` (cosine), `title`/`category`/`source`/`date` when present, `snippet`. Near-copies of a higher result (> 0.98) are skipped |
 | `find_similar_articles(article_index, top_k=5)` | list of dict | Articles most like row `article_index`, leaving out the article and its copies |
 | `keyword_search(query, top_k=5, expand=False)` | list of dict | Plain TF-IDF search, for comparison; only finds articles containing the words. `expand=True` adds related words at lower weight |
 | `expand_query(query, n_terms=3, method=settings.QUERY_EXPANSION_METHOD)` | str | The query plus related words: `"embedding"` (default; nearest corpus words, spelling variants of the query and of each other skipped), `"wordnet"` (synonyms the articles use) or `"both"`. Added words in `last_expansion` |
-| `cluster_similar_content(n_clusters=8)` | – | TODO (optional) |
+| `cluster_similar_content(n_clusters=8, n_words=5, n_examples=3)` | DataFrame | Groups the encoded articles into similar stories (KMeans on the embeddings). `n_clusters` can be a range: the count with the best silhouette score is used (`last_cluster_scores`). One row per cluster, biggest first: `cluster`, `articles`, `share`, `words` (TF-IDF, cluster vs the rest), `examples` (titles nearest the center), and `main_category` + `category_share`, `avg_tone`, `from`/`to` when the documents have them. Each article's cluster: `cluster_labels` |
 
 ## `src.language_models.generator.ContentEnhancer`
 
@@ -177,7 +189,7 @@ Every `plot_*` chart below except the confusion matrix and category bars takes *
 | `enhance_article(text, title=None, category=None, article_index=None, n_related=3, n_entities=3, use_wikipedia=False)` | dict | Entity names: titles dropped for people, a lone first/last name counted under the article's matching full name; Wikipedia only for multi-word person names and only if the summary is close in meaning to the article (`wikipedia_note` says why one was skipped). `headline`, `summary`, `category`, `tone` (score, category average, share of its category it's more positive than), `related_articles`, `entities` (mentions, articles in the corpus, main category, `often_with` from the graph, optional `wikipedia`), and `notes` – plain-English sentences |
 | `generate_insights(df, graph=None, max_insights=12, min_month_articles=10)` | list of str | Plain-English findings: category mix, overall tone, most negative/positive category, most negative article, most common emotion, date range and most negative/positive month (months with ≥ `min_month_articles`), languages, sources, most-mentioned entities (uses whichever columns exist) |
 | `wikipedia_summary(name, sentences=2)` | str or None | First sentences of the Wikipedia page (needs internet) |
-| `detect_information_gaps(df, topic)` | – | TODO (optional) |
+| `detect_information_gaps(df, topic, min_similarity=None, major_sources=10)` | list | What's missing from a topic's coverage, in plain English: big websites that never cover it, languages with none, silent months between covered ones, one website supplying half or more, one-sided tone (≥ 80% positive or negative), only one category, too few articles, and names the knowledge graph links to the topic's main name that its articles never mention. Topic articles are found by meaning (search engine on the same collection; `min_similarity` default `TOPIC_MIN_SIMILARITY`) or else by keywords. `df=None` uses the search engine's collection. Details in `last_gaps` |
 
 ## `src.conversation.intent_classifier.IntentClassifier`
 
@@ -250,7 +262,8 @@ Actions: **search** (count + top 5), **summarize** (summary of the 5 best matche
 
 | Method | Returns | Description |
 |---|---|---|
-| `Translator(target_language="en", max_chars=2500, embedder=None)` | – | Helsinki-NLP MarianMT; models load on first use and are cached |
+| `Translator(target_language="en", max_chars=2500, embedder=None, device=None)` | – | Helsinki-NLP MarianMT; models load on first use and are cached; `device` "cpu"/"cuda" |
+| `Translator.model_name(source_language, target_language)` | str | Hugging Face name of the MarianMT model for a language pair (`settings.TRANSLATION_MODEL_PATTERN`) |
 | `translate_text(text, source_language, target_language=None)` | dict | `translation`, `source_language`, `target_language`, `model`, `chunks`, `truncated`. Same language → returned unchanged; no direct model → through English |
 | `translate_batch(texts, source_language, target_language=None)` | list | Many articles; all their chunks share GPU batches |
 | `split_into_chunks(text, tokenizer=None, max_tokens=200)` | list | Whole sentences grouped up to `max_tokens` (very long sentences split by words) |

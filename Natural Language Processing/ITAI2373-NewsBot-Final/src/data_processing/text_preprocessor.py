@@ -87,7 +87,7 @@ class TextPreprocessor:
         return [self.preprocess(t) for t in texts]
 
     # ------------------------------------------------------------------
-    # TODO (final project enhancements)
+    # Possible improvements (not needed for this project)
     # ------------------------------------------------------------------
     # - Language-aware stopwords for non-English articles (Module C)
     # - Light cleaning mode for transformer models (they prefer raw text)

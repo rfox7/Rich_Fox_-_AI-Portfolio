@@ -331,6 +331,83 @@ class SemanticSearchEngine:
         self.expand_query(query)
         return list(dict.fromkeys(self.last_expansion["embedding"] + self.last_expansion["wordnet"]))
 
-    def cluster_similar_content(self, n_clusters: int = 8):
-        """TODO (optional): KMeans on doc_embeddings to group stories."""
-        raise NotImplementedError("TODO: embedding clustering")
+    def cluster_similar_content(self, n_clusters=8, n_words: int = 5, n_examples: int = 3) -> pd.DataFrame:
+        """Group the encoded articles into clusters of similar stories (KMeans on the
+        embeddings, which have length 1, so this groups by meaning).
+
+        Args:
+            n_clusters: how many groups, or a range/list of counts to try - then the
+                count with the best silhouette score is used (``last_cluster_scores``
+                holds every score).
+            n_words: words that best describe each cluster (TF-IDF, cluster vs the rest).
+            n_examples: titles of the articles closest to the cluster's center.
+
+        Returns:
+            one row per cluster, biggest first: cluster, articles, share, words,
+            examples, and (when the documents have them) main_category with its share,
+            avg_tone and date range. Each article's cluster is in ``cluster_labels``.
+        """
+        if self.doc_embeddings is None:
+            raise RuntimeError("Call encode_documents() first")
+        from sklearn.cluster import KMeans
+        from sklearn.metrics import silhouette_score
+
+        X = self.doc_embeddings
+        counts = [n_clusters] if isinstance(n_clusters, int) else list(n_clusters)
+        counts = [k for k in counts if 2 <= k < len(X)]
+        if not counts:
+            raise ValueError(f"Need between 2 and {len(X) - 1} clusters for {len(X)} articles")
+        self.last_cluster_scores, best = {}, None
+        for k in counts:
+            km = KMeans(n_clusters=k, n_init=10, random_state=settings.RANDOM_STATE).fit(X)
+            if len(counts) > 1:
+                score = float(silhouette_score(X, km.labels_, metric="cosine",
+                                               sample_size=min(len(X), 2000),
+                                               random_state=settings.RANDOM_STATE))
+                self.last_cluster_scores[k] = round(score, 4)
+                if best is None or score > best[0]:
+                    best = (score, km)
+            else:
+                best = (None, km)
+        km = best[1]
+        labels = km.labels_
+        self.cluster_labels = labels
+
+        from sklearn.feature_extraction.text import TfidfVectorizer
+        tfidf = TfidfVectorizer(stop_words="english", max_df=0.5, min_df=2 if len(X) > 20 else 1,
+                                token_pattern=r"(?u)\b[a-zA-Z]{3,}\b")
+        M = tfidf.fit_transform(self.texts)
+        vocab = np.array(tfidf.get_feature_names_out())
+        docs = self.documents
+        rows = []
+        for c in range(km.n_clusters):
+            members = np.where(labels == c)[0]
+            if not len(members):
+                continue
+            inside = np.asarray(M[members].mean(axis=0)).ravel()
+            outside = np.asarray(M[labels != c].mean(axis=0)).ravel() if (labels != c).any() else 0
+            words = vocab[np.argsort(-(inside - outside))[:n_words]].tolist()
+            center = km.cluster_centers_[c]
+            closest = members[np.argsort(-(X[members] @ center))[:n_examples]]
+            if docs is not None and "title" in docs.columns:
+                examples = [str(docs.iloc[i]["title"]) for i in closest]
+            else:
+                examples = [" ".join(self.texts[i].split()[:12]) for i in closest]
+            row = {"cluster": c, "articles": int(len(members)),
+                   "share": round(len(members) / len(X), 3), "words": ", ".join(words),
+                   "examples": examples}
+            if docs is not None:
+                part = docs.iloc[members]
+                cat_col = next((col for col in ("category", "predicted_category")
+                                if col in part.columns and part[col].notna().any()), None)
+                if cat_col:
+                    vc = part[cat_col].value_counts(normalize=True)
+                    row["main_category"], row["category_share"] = vc.index[0], round(float(vc.iloc[0]), 3)
+                if "compound" in part.columns:
+                    row["avg_tone"] = round(float(part["compound"].mean()), 3)
+                if "date" in part.columns:
+                    d = pd.to_datetime(part["date"], errors="coerce", utc=True).dropna()
+                    if len(d):
+                        row["from"], row["to"] = f"{d.min():%Y-%m-%d}", f"{d.max():%Y-%m-%d}"
+            rows.append(row)
+        return pd.DataFrame(rows).sort_values("articles", ascending=False).reset_index(drop=True)

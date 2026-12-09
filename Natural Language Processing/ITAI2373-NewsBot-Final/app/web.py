@@ -9,6 +9,7 @@ Tabs:
                translation, category, tone, emotion, topics, summary, names, relationships,
                similar articles, background, insights.
     Chat     - ask about the news collection ("Show me positive tech news from this week").
+    Explore  - group the collection into similar stories; find gaps in a topic's coverage.
     About    - what's loaded and how fast each part is on this computer.
 
 Works without a GPU. The slow parts are optional: the AI summary (BART, ~10-15 s per
@@ -207,6 +208,42 @@ def new_conversation(bot):
     return [], ""
 
 
+EXAMPLE_TOPICS = ["Brexit", "refugees", "electric cars", "the Olympics", "climate change"]
+
+
+def story_groups(bot, n_groups=8):
+    """Similar stories grouped together (for the Explore tab), as a table."""
+    if bot.search_engine is None or bot.search_engine.doc_embeddings is None:
+        return pd.DataFrame({"message": ["No news collection loaded."]})
+    table = bot.search_engine.cluster_similar_content(int(n_groups), n_words=5, n_examples=3)
+    out = pd.DataFrame({
+        "articles": table["articles"],
+        "described by": table["words"],
+        "example headlines": table["examples"].apply(lambda xs: " | ".join(xs)),
+    })
+    if "main_category" in table.columns:
+        out["main subject"] = table["main_category"] + " (" + (table["category_share"] * 100).round().astype(int).astype(str) + "%)"
+    if "avg_tone" in table.columns:
+        out["tone"] = table["avg_tone"]
+    return out
+
+
+def coverage_gaps(bot, topic) -> str:
+    """Gaps in the coverage of a topic (for the Explore tab), as Markdown."""
+    topic = (topic or "").strip()
+    if not topic:
+        return "*Type a topic first.*"
+    if bot.enhancer is None or bot.articles is None:
+        return "*No news collection loaded.*"
+    gaps = bot.enhancer.detect_information_gaps(bot.articles, topic)
+    info = getattr(bot.enhancer, "last_gaps", {}) or {}
+    head = f'**"{topic}"**: {info.get("articles", 0)} articles in the collection'
+    if info.get("sources_covering") is not None:
+        head += f' from {info["sources_covering"]} websites'
+    return head + ".\n\n" + "\n".join(f"- {g}" for g in gaps) + \
+        "\n\n*A gap is a hint to look closer, not proof - in a sample this size, some are chance.*"
+
+
 def about_md(bot) -> str:
     info = getattr(bot, "info", {}) or {}
     lines = ["### What's loaded"]
@@ -298,6 +335,24 @@ def build_ui(bot):
             send.click(lambda m, h: chat(bot, m, h), inputs=[message, chatbox], outputs=[chatbox, message])
             message.submit(lambda m, h: chat(bot, m, h), inputs=[message, chatbox], outputs=[chatbox, message])
             reset.click(lambda: new_conversation(bot), outputs=[chatbox, message])
+
+        with gr.Tab("Explore the collection"):
+            gr.Markdown("### Story groups\nSimilar articles grouped by meaning, with the words that "
+                        "describe each group and its closest headlines.")
+            with gr.Row():
+                n_groups = gr.Slider(3, 15, value=8, step=1, label="Number of groups")
+                group_btn = gr.Button("Group stories", variant="primary")
+            groups = gr.Dataframe(wrap=True)
+            group_btn.click(lambda n: story_groups(bot, n), inputs=[n_groups], outputs=[groups])
+            gr.Markdown("### Coverage gaps\nWhat is missing from the coverage of a topic: websites, "
+                        "languages or months without it, one-sided tone, names it never mentions.")
+            with gr.Row():
+                topic = gr.Textbox(label="Topic", placeholder="e.g. Brexit", scale=4)
+                gap_btn = gr.Button("Find gaps", variant="primary", scale=1)
+            gr.Examples([[t] for t in EXAMPLE_TOPICS], inputs=[topic])
+            gaps_out = gr.Markdown()
+            gap_btn.click(lambda t: coverage_gaps(bot, t), inputs=[topic], outputs=[gaps_out])
+            topic.submit(lambda t: coverage_gaps(bot, t), inputs=[topic], outputs=[gaps_out])
 
         with gr.Tab("About"):
             gr.Markdown(about_md(bot))

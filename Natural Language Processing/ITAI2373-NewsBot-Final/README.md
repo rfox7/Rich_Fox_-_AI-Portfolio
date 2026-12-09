@@ -4,8 +4,6 @@
 **Team:** Sergio Sanchez & Richard Fox
 **Houston City College – December 2026**
 
-> 🚧 Work in progress. Sections marked TODO are filled in as each module is finished.
-
 📋 **Project plan and task tracker:** [NewsBot 2.0 Final Project Plan (Google Sheets)](https://docs.google.com/spreadsheets/d/1AZ5PbhTM08ntbsAhaXIsWXACejFWmXwYVjbdur8iHg0/edit?pli=1&gid=1584373405#gid=1584373405)
 
 NewsBot 2.0 builds on our [midterm NewsBot](../../ITAI2373-NewsBot-Midterm) (95.1% category accuracy on BBC News). It adds topic discovery, summaries, search by meaning, multiple languages, and a chat-style interface where you can ask questions in plain English.
@@ -43,7 +41,7 @@ ITAI2373-NewsBot-Final/
 ├── tests/             pytest unit and integration tests
 ├── data/              raw / processed / models / results (charts: results/*.png, *.html)
 ├── docs/              technical docs, user guide, API reference, deployment
-└── reports/           executive summary, technical report, slides (PDF)
+└── reports/           technical documentation PDF (FP_TechnicalDoc_RichFox_SanchezFox_ITAI2373.pdf), executive summary, slides
 ```
 
 ---
@@ -62,6 +60,18 @@ ITAI2373-NewsBot-Final/
 | [08_Web_App.ipynb](notebooks/08_Web_App.ipynb) | Bonus: starts the web app inside Colab (private to you, no public link) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rfox7/Rich_Fox_-_AI-Portfolio/blob/main/Natural%20Language%20Processing/ITAI2373-NewsBot-Final/notebooks/08_Web_App.ipynb) |
 
 In Colab, run the first cell: it clones this repo, installs everything, and asks you to pick `BBC News Train.csv` from your computer. The CC-News articles download from Hugging Face automatically the first time a notebook loads them.
+
+---
+
+## Documentation
+
+| Document | For |
+|---|---|
+| [User guide](docs/user_guide.md) | Anyone: how to open and use NewsBot, what each result means, example questions, FAQ |
+| [Technical documentation](docs/technical_documentation.md) ([PDF](reports/FP_TechnicalDoc_RichFox_SanchezFox_ITAI2373.pdf)) | Architecture, design choices, installation, settings, evaluation results, limitations |
+| [API reference](docs/api_reference.md) | Every class, method and function |
+| [Deployment guide](docs/deployment_guide.md) | Installing and running: Colab, your own computer, the web app |
+| [Individual contributions](docs/individual_contributions.md) | Who did what, and what the AI helped with |
 
 ---
 
@@ -89,9 +99,10 @@ jupyter notebook notebooks/
 python -m app.build_data    # once: trains and prepares 2,000 news articles (~15-25 min)
 python -m app.web           # opens http://127.0.0.1:7860
 ```
-On Windows, double-click `run_app.bat`. The app has three tabs:
+On Windows, double-click `run_app.bat`. The app has four tabs:
 - **Analyze:** paste an article in English, Spanish, German or Italian and get language, translation, category, tone, emotion, topics, summary, highlighted names, who-did-what, similar articles and insights.
 - **Chat:** ask about the news collection, e.g. "Show me positive tech news from this week" or "Who is connected to Angela Merkel?".
+- **Explore:** group the news into similar stories, and find gaps in a topic's coverage (websites, languages or months without it, one-sided tone).
 - **About:** what's loaded and how fast each part is.
 
 Everything but the optional AI summary and translation answers in under a second on a laptop. Setup and speeds: [deployment guide, section 7](docs/deployment_guide.md#7-web-app-bonus).
@@ -182,11 +193,25 @@ BBC News Summary is the same 2004–2005 BBC collection as our classification da
 Full details: [docs/individual_contributions.md](docs/individual_contributions.md)
 
 ### Richard Fox
+- Project lead: project plan and task tracker, task split and deadlines
 - Restructured the midterm notebook into the `src/` package, config, tests and notebooks
-- TODO
+- Content analysis upgrades (Module A), language models (Module B), multilingual translation and comparison (Module C), conversation (Module D), charts, system integration and the web app, built with AI assistance (see below)
+- Chose the datasets and how to evaluate them (dated CC-News for trends; BBC News Summary and CNN/DailyMail for ROUGE)
+- Ran and checked every notebook in Colab, reported problems and verified the fixes; reviewed Sergio's notebooks 03 and 05; tested the web app on Windows
 
 ### Sergio Sanchez
-- TODO
+- Topic modeling: first full version of `TopicModeler` (LDA and NMF, topic words, coherence, topic trends, clustering, interactive chart) and notebook 03
+- Language detection: first version of `LanguageDetector` (langdetect with a fixed seed, confidence, reliable flag) and notebook 05
+- System integration: first version of `NewsBot2System`, `batch_analysis()`, `generate_insights_report()` and notebook 07
+
+### AI use
+We used Claude (Anthropic), as the course allows, as a coding and writing assistant. It helped:
+- set up the project structure;
+- write and test most of the new features;
+- debug;
+- draft the notebook analyses and these docs.
+
+We decided what to build, chose the datasets, ran every notebook ourselves and checked the results. All numbers in this README come from those runs. The full list of what the AI wrote is in [docs/individual_contributions.md](docs/individual_contributions.md#ai-assistance).
 
 ---
 
@@ -226,7 +251,18 @@ Full details: [docs/individual_contributions.md](docs/individual_contributions.m
 - Topic trends come from about 95 sampled articles per month, so one busy website or big story can swing a topic by 10–20 points; March 2017 should be left out of trend conclusions.
 - Topic names are made automatically from each topic's top words and a theme word list; a topic with no matching theme is named by its first three words. Coherence scores for NMF barely change between 5 and 15 topics (0.78–0.82), so the "best" count is a close call.
 
-TODO: limitations of the remaining modules, future improvements.
+- Translation (MarianMT) changes names ("Buzzati" → "Buizzati"), translates idioms word for word, garbles ALL-CAPS text and still sometimes drops a sentence. "Needs context" depends on what the English sample happens to cover (Cristiano Ronaldo was flagged), and one Wikipedia explanation was wrong ("Congreso" → a Chilean band).
+- Story matching by question has no date filter, so it can return a different event on the same subject.
+- On CC-News, 3 in 4 articles are flagged for review by the BBC classifier, and one BBC topic takes 36% of the articles: both models were trained on 2004–2005 BBC news.
+- Information gaps and story clusters are only as good as the sample: with ~2,000 articles, a "missing" website or month can just be chance.
+- Loading CC-News takes ~14 minutes per Colab session; the web app avoids this by saving its data once.
+
+**Future work**
+- Train the classifier on labelled news closer to CC-News (more categories, recent years), or fine-tune DistilBERT; fit topics on CC-News itself.
+- Use multilingual models for sentiment, names and search instead of analyzing translations.
+- Protect names during translation (mark them, translate, put them back) and lowercase ALL-CAPS text first; try a larger translation model such as NLLB.
+- Add a date range to story matching and the conversation ("compare coverage in March 2016").
+- Save the CC-News sample to Google Drive so notebooks don't reload it every session.
 
 ---
 

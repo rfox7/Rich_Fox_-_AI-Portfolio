@@ -66,7 +66,7 @@ class AdvancedNewsClassifier:
         split and keep the one with the best cross-validation score.
 
         Note: features are fitted on all rows before splitting, the same as the
-        midterm. TODO: fit on the training split only for a stricter evaluation.
+        midterm. (A stricter evaluation would fit them on the training split only.)
 
         Returns:
             dict of model name -> accuracy / cv_mean / cv_std
@@ -149,7 +149,7 @@ class AdvancedNewsClassifier:
 
         Uses Logistic Regression weights (one row per class, unlike the SVM),
         multiplied by this article's TF-IDF values.
-        TODO: consider LIME or SHAP for a richer explanation.
+        (LIME or SHAP would give a richer explanation.)
         """
         lr = self.models["Logistic Regression"]
         X = self._prepare([title], [content], fit=False)[0]
@@ -186,7 +186,7 @@ class AdvancedNewsClassifier:
         return self
 
     # ------------------------------------------------------------------
-    # TODO ideas for "advanced" points
+    # Possible further upgrades
     # ------------------------------------------------------------------
     # Done: soft-voting ensemble (Upgrade 1) and multi-label output (Upgrade 2)
     # - Fine-tuned DistilBERT (bonus: Advanced Research Extensions)

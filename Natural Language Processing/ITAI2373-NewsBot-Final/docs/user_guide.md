@@ -1,6 +1,6 @@
 # NewsBot 2.0 – User Guide
 
-> For people who aren't programmers. Sections marked TODO are added as the remaining features are finished.
+> For people who aren't programmers. You don't need to write any code: open a notebook and press **Run all**, or use the web app.
 
 ## What NewsBot can do for you
 
@@ -18,7 +18,11 @@
 - **Sum up a pile of articles** in a few plain-English findings.
 - **Answer questions in plain English,** follow-ups included: ask "Show me positive tech news from this week", then "What about last month?".
 - **Find the main topics** in a pile of articles without being told the categories, and show which topics grow or shrink month by month.
-- *(TODO)* Read Spanish, German and Italian news.
+- **Read Spanish, German and Italian news.** It recognizes the language, translates the article into English, compares how each language covers the news, and points out local names an English reader may not know.
+- **Find the same story in different languages** and show how each one tells it.
+- **Analyze 100 articles at once** and write a report with charts.
+- **Group similar stories** and **spot gaps in the coverage** of a topic (websites, languages or months that never cover it, or coverage that's all positive or all negative).
+- **Do all of this in a simple web page,** in Colab or on your own computer.
 
 ## Getting started
 
@@ -88,7 +92,31 @@ The notebooks save their charts in `data/results/`. The **.png** files are pictu
 - **Tone vs. its subject:** e.g. "more negative than 91% of Politics articles."
 - **Background** on each key name: how many other articles mention it, mostly in which subject, and a short Wikipedia description. Wikipedia describes them *today*, which may differ from when the article was written.
 
-## Using the web app (on your own computer)
+### Other languages
+- **Language:** which language the article is in and how sure NewsBot is. Very short texts, like headlines alone, are marked "not reliable".
+- **Translation:** the English version. Everything else (mood, names, topics) is measured on it, so a translation mistake can change a result. Names and idioms are the most common mistakes.
+- **May need explaining:** local places, groups and people that English news rarely mentions, sometimes with a short Wikipedia note.
+- **Same story in different languages:** articles about the same event in two or three languages, side by side, with each one's mood and the names only it mentions.
+
+### Story groups and coverage gaps
+In the web app's **Explore** tab.
+- **Story groups:** similar articles grouped together, each with its describing words, example headlines and main subject.
+- **Coverage gaps** for a topic, for example "Brexit":
+  - big websites that never covered it;
+  - languages or months with nothing about it;
+  - coverage that's nearly all positive or all negative;
+  - names often linked to the topic elsewhere that these articles never mention.
+
+  A gap is a hint to look closer, not proof: with ~2,000 articles, some gaps are just chance.
+
+### Batch report
+Notebook 07 analyzes 100 articles at once and writes a report in `data/results/`. It covers:
+- how many articles there are, on which subjects, and from when;
+- the overall mood and the mood per subject and per month;
+- the main topics and the most-mentioned names;
+- a few plain-English findings.
+
+## Using the web app
 
 The web app does the same things as the notebooks, in a browser page on your own computer. Nothing is put online, and no GPU is needed.
 
@@ -105,6 +133,12 @@ The web app does the same things as the notebooks, in a browser page on your own
 3. Click **Analyze**. You get the language, the category with how sure NewsBot is (a ⚠️ means "best guess"), the tone, the emotion, the main topics, a summary, the names highlighted in the text, who did what, similar articles from the collection, and names that may need explaining.
 
 **Chat about the news:** type a question, or click an example, and press Enter. It answers about the news collection loaded in the app (by default 2,000 English articles from 2015–2017, with "today" set to 31 Dec 2016). Follow-ups work ("What about last month?"). **New conversation** starts over.
+
+**Explore the collection:**
+- **Story groups:** pick how many groups and click **Group stories**.
+- **Coverage gaps:** type a topic (or click an example) and click **Find gaps**.
+
+See *Story groups and coverage gaps* above for what the results mean.
 
 **About:** what's loaded, and how fast each part is on your computer.
 
@@ -156,6 +190,9 @@ BART can read about 750 words at a time, so the rest of a long article is cut of
 **Why does the notebook use two extra datasets for summaries?**
 To score a summary, you need a "correct" one to compare against, and our main datasets don't have any. One set's correct summaries are copied sentences, which favors copying; the other's are written by people, which favors BART. Using both is fairer.
 
+**Can NewsBot read an article in another language?**
+Yes: Spanish, German and Italian. Paste it into the web app, or see notebook 05. It's translated to English first, which takes a few seconds, and the translation is shown so you can check it.
+
 **Which languages are supported?**
 English, Spanish, German and Italian news is loaded. French was planned but isn't available in the data source we use.
 
@@ -174,6 +211,17 @@ English, Spanish, German and Italian news is loaded. French was planned but isn'
 | **Web app on Windows: "blocked by … policy"** | Usually Windows Smart App Control - see the deployment guide, section 7, Troubleshooting. |
 | **"CUDA out of memory"** | Lower `SUMMARIZER_BATCH_SIZE` in `config/settings.py` (e.g. to 4), restart the session and run again. |
 
-## Video demonstrations
+## Step-by-step tutorials
 
-TODO: links to short demo videos.
+The notebooks are the tutorials. Each one explains in plain words what it's about to do, runs it, and ends with an **Analysis** that says what the results mean. Open one from the README's Notebooks table and press **Run all**.
+
+| To learn about | Open |
+|---|---|
+| The news data: where it comes from, what's in it | **01** Data Exploration |
+| Subjects, mood, emotions, unusual weeks, people and connections | **02** Advanced Classification |
+| Main topics and how they change over time | **03** Topic Modeling |
+| Summaries, search by meaning, added context | **04** Language Models |
+| Spanish, German and Italian news; the same story in different languages | **05** Multilingual Analysis |
+| Asking questions in plain English | **06** Conversational Interface |
+| Everything together: one article, 100 articles, a report, a chat, speed | **07** System Integration |
+| The web app in Colab | **08** Web App |

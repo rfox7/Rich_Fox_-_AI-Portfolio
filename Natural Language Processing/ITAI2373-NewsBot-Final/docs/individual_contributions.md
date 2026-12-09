@@ -1,14 +1,16 @@
 # Individual Contributions
 
 > Required by the project instructions: "Each person's contribution must be clearly documented."
-> Update this as you go - it also feeds the Reflective Journal.
 
 ## Richard Fox
 
 | Area | What I did | Files |
 |---|---|---|
+| Project lead | Project plan and task tracker (Google Sheets), task split, deadlines | – |
 | Project setup | Moved the midterm notebook into the `src/` package, config, tests and 7 notebooks | `src/`, `config/`, `tests/`, `notebooks/` |
-| TODO | | |
+| Modules A, B, C, D, charts, integration, web app | Directed and built these with AI assistance (see below): classification upgrades, sentiment over time, emotions, unusual weeks, relationships and knowledge graph; summaries, ROUGE, search, enhancement; translation, quality, cross-language comparison, cultural context, story matching; conversation; charts; `NewsBot2System`; the web app | `src/`, `app/`, notebooks 02, 04–08 |
+| Data and evaluation choices | Dated CC-News for trends and languages; both ROUGE reference sets (BBC News Summary and CNN/DailyMail) | `src/data_processing/data_validator.py` |
+| Running and checking | Ran every notebook in Colab, reported problems, verified fixes; reviewed Sergio's notebooks 03 and 05; tested the web app on Windows | `notebooks/` |
 
 ## Sergio Sanchez
 
@@ -17,13 +19,13 @@
 | Topic modeling | First full version of `TopicModeler`: LDA and NMF, topic words, coherence-based topic count, topic trends, clustering, plotly topic chart; first version of notebook 03 | `src/analysis/topic_modeler.py`, `notebooks/03_Topic_Modeling.ipynb` |
 | Language detection | First version of `LanguageDetector` (langdetect with seed, confidence, reliable flag, batch) and of notebook 05 | `src/multilingual/language_detector.py`, `notebooks/05_Multilingual_Analysis.ipynb` |
 | System integration | First version of `NewsBot2System` connecting the finished modules safely (`_safe`), the first `batch_analysis()` with a progress bar and per-article error handling, the first `generate_insights_report()`, and the first notebook 07 | `src/newsbot_system.py`, `notebooks/07_System_Integration.ipynb` |
-| TODO | | |
 
 ## Shared work
 
 | Area | Notes |
 |---|---|
-| TODO | |
+| Midterm NewsBot | Both: the October 2026 midterm system this project builds on |
+| Reviews | Each notebook was run in Colab and its results checked before its Analysis was kept |
 
 ## AI assistance
 
@@ -45,4 +47,5 @@ Claude (Anthropic) helped set up the project structure, move midterm code into m
 - system integration, on top of Sergio's version: every module wired into `NewsBot2System` (`components()`, `index_articles()`, `analyze_article()` with every section, per-step timings and errors, translation first for other languages), batched `batch_analysis()`, `results_table()`, `generate_insights_report()`, `export_markdown_report()`/`export_csv()` in `src/utils/export.py`, the timing helpers in `src/utils/benchmark.py`, `tests/test_integration.py`, and the rebuilt notebook 07
 - the web app: `app/build_data.py`, `app/web.py`, `run_app.bat`, notebook 08 (the Colab version), `NewsBot2System.save()`/`load()`, `tests/test_web_app.py`, and its setup steps in the deployment guide and user guide
 
-TODO: add any other AI help as it happens.
+- the two optional search/insight methods: `cluster_similar_content()` (story clusters) and `detect_information_gaps()` (what coverage is missing), with their tests
+- the notebook Analysis sections and most of the documentation, from our runs' results

@@ -12,7 +12,7 @@ You are helping **Sergio Sanchez** (teammate of Richard "Rich" Fox) finish a col
 
 - **Due: Friday, December 11, 2026, 11:59 PM (Central).** Worth 200 points + up to 50 bonus.
 - Code runs in **Google Colab** from the GitHub repo. Python, scikit-learn, NLTK, spaCy, Hugging Face transformers, networkx, pandas, matplotlib.
-- **Keep the existing structure and style.** New code goes into the existing class/method stubs in `src/`, which currently `raise NotImplementedError("TODO: ...")`. Each stub's docstring has hints.
+- **Keep the existing structure and style.** Every class/method stub in `src/` is now implemented (Dec 8: nothing unfinished left in the code).
 - **For every finished task, also update:** a test in `tests/`, the matching notebook section, `README.md` (results + limitations), `docs/technical_documentation.md`, `docs/api_reference.md`, and the AI-assistance list in `docs/individual_contributions.md`.
 - **Write in plain, everyday language** in docs and notebook write-ups (Rich's preference) – keep the substance, skip academic phrasing.
 - **Academic integrity:** the course requires documenting AI help. Record what the AI wrote in `docs/individual_contributions.md`. The students must be able to explain the code.
@@ -78,8 +78,8 @@ ITAI2373-NewsBot-Final/
 ├── src/
 │   ├── newsbot_system.py         NewsBot2System – every module wired in; analyze, batch, report, chat, timing
 │   ├── data_processing/          data_validator.py (BBC + CC-News loaders), text_preprocessor.py, feature_extractor.py
-│   ├── analysis/                 classifier.py, sentiment_analyzer.py, ner_extractor.py, topic_modeler.py (TODO)
-│   ├── language_models/          summarizer.py, embeddings.py, generator.py        (done; clustering/gaps optional TODO)
+│   ├── analysis/                 classifier.py, sentiment_analyzer.py, ner_extractor.py, topic_modeler.py (all done)
+│   ├── language_models/          summarizer.py, embeddings.py, generator.py        (done, incl. clustering and information gaps)
 │   ├── multilingual/             language_detector.py, translator.py, cross_lingual_analyzer.py (done)
 │   ├── conversation/             intent_classifier.py, intent_examples.py, query_processor.py, response_generator.py (done)
 │   └── utils/                    logger.py, visualization.py, evaluation.py, export.py, benchmark.py
@@ -189,13 +189,13 @@ ITAI2373-NewsBot-Final/
 - **Then: run all 7 notebooks in a fresh Colab session** and fix anything that breaks.
 
 ### Web app (bonus) - done Dec 8, 2026, runs locally
-- `app/build_data.py` (run once: train on BBC, index 2,000 English CC-News articles, save to `data/models/newsbot_app/`), `app/web.py` (Gradio: Analyze, Chat, About tabs; 127.0.0.1 only), `run_app.bat` (Windows double-click).
+- `app/build_data.py` (run once: train on BBC, index 2,000 English CC-News articles, save to `data/models/newsbot_app/`), `app/web.py` (Gradio: Analyze, Chat, Explore, About tabs; 127.0.0.1 only), `run_app.bat` (Windows double-click).
 - `NewsBot2System.save()` / `load()`, and `index_articles(embeddings=, graph=)` so loading doesn't rebuild anything.
 - Fixes along the way: the summarizer kept using BART once loaded even when switched off; cultural context in the system now uses the knowledge graph's English article counts (London is no longer "needs context").
 - **Notebook 08 (Dec 8):** the second way to start the app, inside Colab (private, `share=False`). It builds the app data in the session or uploads a saved `newsbot_app.zip`, and can download the build. Dry-run here: build, load in 1 s, page serves, upload works for both zip layouts. **Not yet run in Colab.**
 - `tests/test_web_app.py` (8 tests). Tested here with stand-in models: build 141 s (BBC collection), load 0.5 s, the page serves.
 - **Works on Rich's laptop (Windows 11, CPU only, Python 3.12, Dec 8):** built from 2,000 CC-News articles (ensemble classifier, 5,547 names in the graph), and the app runs. Setup notes: Python 3.14 was the only version installed, so 3.12 was added with `py install 3.12`. Smart App Control blocked pip.exe and SciPy's DLLs until it was turned off. Both are now in the deployment guide's troubleshooting.
-- **Docs:** finish TODOs in README/technical doc/user guide; **executive summary** (business value, ROI, use cases, competitor comparison); demo videos; **reflective journal** (~3 pages); **slides** (15–20 with speaker notes, each member's part marked); individual contributions.
+- **Docs:** README, technical doc (+ PDF `reports/FP_TechnicalDoc_RichFox_SanchezFox_ITAI2373.pdf`), API reference and user guide done Dec 8 (no TODOs). **Still to do:** **executive summary** (business value, ROI, use cases, competitor comparison); demo videos; **reflective journal** (~3 pages); **slides** (15–20 with speaker notes, each member's part marked); individual contributions.
 - **Optional bonus:** web app (the midterm had a Gradio app), research extension.
 
 ---

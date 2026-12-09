@@ -12,6 +12,7 @@ generate_insights() - plain-English findings across many articles.
 
 import re
 
+import numpy as np
 import pandas as pd
 
 from config import settings
@@ -387,6 +388,136 @@ class ContentEnhancer:
 
         return insights[:max_insights]
 
-    def detect_information_gaps(self, df, topic: str) -> list:
-        """TODO (optional): Which sources/languages/entities are missing from coverage."""
-        raise NotImplementedError("TODO: information gaps")
+    @staticmethod
+    def _article_texts(df) -> pd.Series:
+        """Title + text of each row (empty strings where a column is missing)."""
+        parts = [df[c].fillna("").astype(str) for c in ("title", "content") if c in df.columns]
+        if not parts:
+            return pd.Series([""] * len(df), index=df.index)
+        return (parts[0] + ". " + parts[1]) if len(parts) == 2 else parts[0]
+
+    def _topic_rows(self, df, topic, min_similarity):
+        """Row positions in df about the topic: by meaning when the search engine
+        encoded this same collection, otherwise by keywords."""
+        eng = self.search_engine
+        if eng is not None and eng.doc_embeddings is not None and len(eng.doc_embeddings) == len(df):
+            q = eng._encode([topic])[0]
+            scores = eng.doc_embeddings @ q
+            return [int(i) for i in np.where(scores >= min_similarity)[0]], "meaning"
+        words = [w for w in re.findall(r"[a-z0-9']+", topic.lower()) if len(w) > 2]
+        text = self._article_texts(df).str.lower()
+        hits = text.apply(lambda t: all(w in t for w in words)) if words else text.apply(lambda t: False)
+        return [int(i) for i in np.where(hits.to_numpy())[0]], "keywords"
+
+    def detect_information_gaps(self, df, topic: str, min_similarity: float = None,
+                                major_sources: int = 10) -> list:
+        """What is missing from the coverage of a topic, in plain English.
+
+        Articles about the topic are found by meaning (or by keywords without a search
+        index), then their coverage is compared with the whole collection:
+            - big websites that never cover it (of the ``major_sources`` largest),
+            - languages with no coverage,
+            - months with no coverage between months that had some,
+            - one-sided tone (nearly all positive or all negative),
+            - one category only, or very few articles overall,
+            - names the knowledge graph links to the topic's main name but the topic's
+              articles never mention (missing angles).
+
+        Args:
+            df: the articles (default: the search engine's collection).
+            min_similarity: how close in meaning an article must be (default
+                settings.TOPIC_MIN_SIMILARITY).
+
+        Returns:
+            list of findings (strings). ``last_gaps`` holds the details (a dict).
+        """
+        if df is None:
+            df = self.search_engine.documents if self.search_engine is not None else None
+        if df is None or not len(df):
+            raise ValueError("No articles - pass a DataFrame or encode a collection first")
+        df = df.reset_index(drop=True)
+        min_similarity = settings.TOPIC_MIN_SIMILARITY if min_similarity is None else min_similarity
+        rows, method = self._topic_rows(df, topic, min_similarity)
+        about = df.iloc[rows]
+        details = {"topic": topic, "articles": len(about), "found_by": method}
+        self.last_gaps = details
+        if not len(about):
+            return [f'No articles about "{topic}" - the whole topic is a gap in this collection.']
+        gaps = []
+        share = len(about) / len(df)
+        if len(about) < 5:
+            gaps.append(f'Only {len(about)} article{"s" if len(about) != 1 else ""} about "{topic}" '
+                        f"({share:.1%} of the collection) - too few for a balanced picture.")
+
+        if "source" in df.columns and df["source"].nunique() > 1:
+            big = df["source"].value_counts().head(major_sources)
+            covered = set(about["source"].dropna())
+            missing = [s for s in big.index if s not in covered]
+            details["sources_covering"] = int(about["source"].nunique())
+            details["major_sources_missing"] = missing
+            if missing:
+                gaps.append(f"{len(missing)} of the {len(big)} biggest websites never cover it: "
+                            + ", ".join(missing[:5]) + ("…" if len(missing) > 5 else "") + ".")
+            top = about["source"].value_counts(normalize=True)
+            if len(about) >= 5 and top.iloc[0] >= 0.5:
+                gaps.append(f"Half or more of the coverage ({top.iloc[0]:.0%}) comes from one website, "
+                            f"{top.index[0]}.")
+
+        if "language" in df.columns and df["language"].nunique() > 1:
+            missing = sorted(set(df["language"].dropna()) - set(about["language"].dropna()))
+            details["languages_missing"] = missing
+            if missing:
+                gaps.append("No coverage in: " + ", ".join(missing) + ".")
+
+        if "date" in df.columns:
+            d = pd.to_datetime(about["date"], errors="coerce", utc=True).dropna()
+            if len(d) >= 3:
+                months = d.dt.tz_localize(None).dt.to_period("M")
+                span = pd.period_range(months.min(), months.max(), freq="M")
+                all_months = pd.to_datetime(df["date"], errors="coerce", utc=True).dropna() \
+                    .dt.tz_localize(None).dt.to_period("M")
+                silent = [str(m) for m in span if m not in set(months) and m in set(all_months)]
+                details["silent_months"] = silent
+                if silent:
+                    gaps.append(f"No coverage in {len(silent)} month{'s' if len(silent) != 1 else ''} "
+                                f"between {months.min()} and {months.max()}: "
+                                + ", ".join(silent[:6]) + ("…" if len(silent) > 6 else "") + ".")
+
+        tone = about["compound"] if "compound" in about.columns else None
+        if tone is None and self.sentiment is not None:
+            tone = self._article_texts(about).apply(lambda t: self.sentiment.analyze_article_sentiment(t)["compound"])
+        if tone is not None and len(tone) >= 5:
+            pos, neg = float((tone >= settings.SENTIMENT_POSITIVE_THRESHOLD).mean()), \
+                float((tone <= settings.SENTIMENT_NEGATIVE_THRESHOLD).mean())
+            details["positive_share"], details["negative_share"] = round(pos, 3), round(neg, 3)
+            if pos >= 0.8:
+                gaps.append(f"Coverage is one-sided: {pos:.0%} of the articles are positive, {neg:.0%} negative.")
+            elif neg >= 0.8:
+                gaps.append(f"Coverage is one-sided: {neg:.0%} of the articles are negative, {pos:.0%} positive.")
+
+        cat_col = next((c for c in ("category", "predicted_category")
+                        if c in about.columns and about[c].notna().any()), None)
+        if cat_col and len(about) >= 5:
+            vc = about[cat_col].value_counts(normalize=True)
+            details["categories"] = vc.round(3).to_dict()
+            if len(vc) == 1:
+                gaps.append(f"Covered only as {vc.index[0]} news - no other angle (e.g. business, politics).")
+
+        graph = self.graph
+        if graph is not None and graph.number_of_nodes():
+            text = " ".join(self._article_texts(about).tolist()).lower()
+            mentioned = [n for n in graph.nodes if len(n) >= 4 and n.lower() in text]
+            if mentioned:
+                main = max(mentioned, key=lambda n: text.count(n.lower()) * graph.degree(n))
+                neighbors = sorted(graph[main], key=lambda n: -graph[main][n].get("weight", 1))[:15]
+                absent = [n for n in neighbors if n.lower() not in text][:5]
+                details["main_name"], details["linked_but_absent"] = main, absent
+                if absent:
+                    gaps.append(f"Elsewhere in the collection {main} is often linked to "
+                                + ", ".join(absent) + ", but these articles never mention them.")
+
+        if not gaps:
+            gaps.append(f'No obvious gaps: {len(about)} articles about "{topic}" from '
+                        + (f"{about['source'].nunique()} websites" if "source" in about.columns else "the collection")
+                        + " with a mix of tone.")
+        return gaps

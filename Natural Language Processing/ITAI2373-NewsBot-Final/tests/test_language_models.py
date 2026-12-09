@@ -397,3 +397,70 @@ def test_generate_insights():
     assert "busiest month" in text and "2 sources" in text
     assert "Most negative month" in text
     assert ContentEnhancer().generate_insights(pd.DataFrame()) == ["No articles to analyze."]
+
+
+# ---------------------------------------------------------------------------
+# Clustering and information gaps
+# ---------------------------------------------------------------------------
+def test_cluster_similar_content_groups_by_meaning(engine):
+    table = engine.cluster_similar_content(3, n_words=3, n_examples=2)
+    assert table["articles"].sum() == len(CORPUS) and len(table) == 3
+    labels = engine.cluster_labels
+    groups = {cat: set(labels[CORPUS["category"] == cat]) for cat in ("Business", "Sport", "Tech")}
+    assert all(len(g) == 1 for g in groups.values())                  # each category in one cluster
+    assert len(set().union(*groups.values())) == 3                     # three different clusters
+    biggest = table.iloc[0]
+    assert biggest["main_category"] == "Business" and biggest["category_share"] == 1.0
+    assert len(biggest["examples"]) == 2 and biggest["words"]
+
+
+def test_cluster_count_picked_by_silhouette(engine):
+    engine.cluster_similar_content(range(2, 6))
+    scores = engine.last_cluster_scores
+    assert set(scores) == {2, 3, 4, 5} and max(scores, key=scores.get) == 3
+    with pytest.raises(ValueError):
+        engine.cluster_similar_content(50)
+    with pytest.raises(RuntimeError):
+        SemanticSearchEngine(model=FakeEncoder()).cluster_similar_content(3)
+
+
+def _gap_corpus():
+    rows = []
+    for i in range(12):        # football: every month but May, one website, all positive
+        if i == 4:
+            continue
+        rows.append({"title": "Club wins", "content": "the football club won a great match, wonderful goal",
+                     "source": "sport.com", "language": "en", "date": f"2016-{i + 1:02d}-10"})
+    for i in range(12):        # economy: everywhere, mixed tone
+        rows.append({"title": "Economy", "content": ("bad recession hurts jobs" if i % 2 else
+                                                     "good growth helps jobs") + " in the economy",
+                     "source": ["news.com", "daily.com", "sport.com"][i % 3],
+                     "language": "en" if i % 4 else "es", "date": f"2016-{i + 1:02d}-15"})
+    return pd.DataFrame(rows)
+
+
+def test_information_gaps_by_keywords():
+    from src.analysis.sentiment_analyzer import SentimentEvolutionTracker
+    enh = ContentEnhancer(sentiment=SentimentEvolutionTracker())
+    gaps = enh.detect_information_gaps(_gap_corpus(), "football club")
+    text = " ".join(gaps)
+    assert "news.com" in text and "daily.com" in text            # big websites that never cover it
+    assert "es" in text                                          # no Spanish coverage
+    assert "2016-05" in text                                     # the silent month
+    assert "one-sided" in text and "positive" in text
+    assert "one website" in text and "sport.com" in text
+    assert enh.last_gaps["found_by"] == "keywords" and enh.last_gaps["articles"] == 11
+    none = enh.detect_information_gaps(_gap_corpus(), "quantum physics")
+    assert "No articles" in none[0]
+
+
+def test_information_gaps_by_meaning_and_graph(engine):
+    import networkx as nx
+    graph = nx.Graph()
+    graph.add_edge("the striker", "Arsenal", weight=5)
+    graph.add_edge("the striker", "World Cup", weight=3)
+    enh = ContentEnhancer(search_engine=engine, graph=graph)
+    gaps = enh.detect_information_gaps(None, "football league")
+    assert enh.last_gaps["found_by"] == "meaning"
+    assert enh.last_gaps["articles"] == 2                          # the two sport articles
+    assert any("Arsenal" in g and "World Cup" in g for g in gaps)  # linked names never mentioned

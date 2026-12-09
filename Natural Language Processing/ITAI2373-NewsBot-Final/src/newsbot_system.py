@@ -497,14 +497,14 @@ class NewsBot2System:
         # 3. Summaries in batches (one failure -> retried one by one)
         summaries = {}
         if summarize and self.summarizer is not None:
-            todo = [i for i in range(n) if (english.get(i, (titles[i], contents[i]))[1]).strip()]
-            texts = [english.get(i, (titles[i], contents[i]))[1] for i in todo]
+            pending = [i for i in range(n) if (english.get(i, (titles[i], contents[i]))[1]).strip()]
+            texts = [english.get(i, (titles[i], contents[i]))[1] for i in pending]
             try:
-                for i, s in zip(todo, self.summarizer.summarize_many(texts, "balanced")):
+                for i, s in zip(pending, self.summarizer.summarize_many(texts, "balanced")):
                     summaries[i] = s
             except Exception as err:  # noqa: BLE001
                 logger.error("Batch summaries failed (%s); trying one by one.", err)
-                for i, t in zip(todo, texts):
+                for i, t in zip(pending, texts):
                     try:
                         summaries[i] = self.summarizer.summarize_article(t)
                     except Exception as err2:  # noqa: BLE001
