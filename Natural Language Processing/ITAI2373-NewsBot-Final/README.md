@@ -191,23 +191,26 @@ BBC News Summary is the same 2004–2005 BBC collection as our classification da
 
 ## Team Contributions
 
-From our [project plan](https://docs.google.com/spreadsheets/d/1AZ5PbhTM08ntbsAhaXIsWXACejFWmXwYVjbdur8iHg0/edit?gid=1584373405#gid=1584373405): 51 finished tasks, **27 by Rich, 16 by Sergio and 8 together**. The full task list is in [docs/individual_contributions.md](docs/individual_contributions.md).
+From our [project plan](https://docs.google.com/spreadsheets/d/1AZ5PbhTM08ntbsAhaXIsWXACejFWmXwYVjbdur8iHg0/edit?gid=1584373405#gid=1584373405): 60 tasks: **25 by Rich, 21 by Sergio and 14 together**. The full task list is in [docs/individual_contributions.md](docs/individual_contributions.md).
 
 ### Richard Fox
-- **Setup and data:** project structure from the midterm code, GitHub repo, choice of the second dataset (dated, multilingual CC-News) and its loader, notebook 01
+- **Setup:** project structure from the midterm code, GitHub repo, repo address in every notebook
 - **Classification and sentiment:** classifier upgrades (ensemble, multi-label), sentiment over time, emotions, unusual weeks, notebook 02
 - **Entities:** relationships between names and the knowledge graph
 - **Language models:** extractive and BART summaries, headlines, ROUGE, semantic search, query expansion, article enhancement and insights, notebook 04
 - **Conversation:** intent classifier, question details, follow-ups, two-part questions, reply templates, notebook 06
 - **Bonus:** the web app (on your own computer or in Colab)
+- **Submission:** his Canvas upload
 
 ### Sergio Sanchez
+- **Data:** choice of the second dataset (dated, multilingual CC-News) and its loader, notebook 01
 - **Topic modeling:** LDA/NMF topics, best topic count by coherence, topics over time, clustering, interactive chart, notebook 03 and its tests
 - **Multilingual:** language detection, MarianMT translation, back-translation quality, cross-language comparison, cultural context, notebook 05
 - **Integration:** `NewsBot2System` connecting every module, batch analysis, insights report and export, speed and performance numbers (CPU vs GPU), notebook 07 and the fresh-Colab run of all notebooks
+- **Presentation and submission:** the slides; his Canvas upload
 
 ### Together
-Charts, unit tests (147, none skipped), this README, the technical documentation and API reference, the user guide, the executive summary, and the final check that every notebook runs in a fresh Colab.
+Charts, unit tests (147, none skipped), this README and the contributions file, the technical documentation and API reference, the user guide, the executive summary, demo videos, the demo script and backup recording, the presentation rehearsal, the reflective journal, the final check that every notebook runs in a fresh Colab, and Canvas file names.
 
 ### AI use
 As the course allows, we used Claude (Anthropic) as a coding assistant to help draft and debug code and tests and to edit the write-ups. We planned and split the work, chose the datasets and methods, ran every notebook and checked every result. All numbers in this README come from our runs.
