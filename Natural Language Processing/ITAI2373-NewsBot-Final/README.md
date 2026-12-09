@@ -191,28 +191,26 @@ BBC News Summary is the same 2004–2005 BBC collection as our classification da
 
 ## Team Contributions
 
-Full details: [docs/individual_contributions.md](docs/individual_contributions.md)
+From our [project plan](https://docs.google.com/spreadsheets/d/1AZ5PbhTM08ntbsAhaXIsWXACejFWmXwYVjbdur8iHg0/edit?gid=1584373405#gid=1584373405): 51 finished tasks, **27 by Rich, 16 by Sergio and 8 together**. The full task list is in [docs/individual_contributions.md](docs/individual_contributions.md).
 
 ### Richard Fox
-- Project lead: project plan and task tracker, task split and deadlines
-- Restructured the midterm notebook into the `src/` package, config, tests and notebooks
-- Content analysis upgrades (Module A), language models (Module B), multilingual translation and comparison (Module C), conversation (Module D), charts, system integration and the web app, built with AI assistance (see below)
-- Chose the datasets and how to evaluate them (dated CC-News for trends; BBC News Summary and CNN/DailyMail for ROUGE)
-- Ran and checked every notebook in Colab, reported problems and verified the fixes; reviewed Sergio's notebooks 03 and 05; tested the web app on Windows
+- **Setup and data:** project structure from the midterm code, GitHub repo, choice of the second dataset (dated, multilingual CC-News) and its loader, notebook 01
+- **Classification and sentiment:** classifier upgrades (ensemble, multi-label), sentiment over time, emotions, unusual weeks, notebook 02
+- **Entities:** relationships between names and the knowledge graph
+- **Language models:** extractive and BART summaries, headlines, ROUGE, semantic search, query expansion, article enhancement and insights, notebook 04
+- **Conversation:** intent classifier, question details, follow-ups, two-part questions, reply templates, notebook 06
+- **Bonus:** the web app (on your own computer or in Colab)
 
 ### Sergio Sanchez
-- Topic modeling: first full version of `TopicModeler` (LDA and NMF, topic words, coherence, topic trends, clustering, interactive chart) and notebook 03
-- Language detection: first version of `LanguageDetector` (langdetect with a fixed seed, confidence, reliable flag) and notebook 05
-- System integration: first version of `NewsBot2System`, `batch_analysis()`, `generate_insights_report()` and notebook 07
+- **Topic modeling:** LDA/NMF topics, best topic count by coherence, topics over time, clustering, interactive chart, notebook 03 and its tests
+- **Multilingual:** language detection, MarianMT translation, back-translation quality, cross-language comparison, cultural context, notebook 05
+- **Integration:** `NewsBot2System` connecting every module, batch analysis, insights report and export, speed and performance numbers (CPU vs GPU), notebook 07 and the fresh-Colab run of all notebooks
+
+### Together
+Charts, unit tests (147, none skipped), this README, the technical documentation and API reference, the user guide, the executive summary, and the final check that every notebook runs in a fresh Colab.
 
 ### AI use
-We used Claude (Anthropic), as the course allows, as a coding and writing assistant. It helped:
-- set up the project structure;
-- write and test most of the new features;
-- debug;
-- draft the notebook analyses and these docs.
-
-We decided what to build, chose the datasets, ran every notebook ourselves and checked the results. All numbers in this README come from those runs. The full list of what the AI wrote is in [docs/individual_contributions.md](docs/individual_contributions.md#ai-assistance).
+As the course allows, we used Claude (Anthropic) as a coding assistant to help draft and debug code and tests and to edit the write-ups. We planned and split the work, chose the datasets and methods, ran every notebook and checked every result. All numbers in this README come from our runs.
 
 ---
 
