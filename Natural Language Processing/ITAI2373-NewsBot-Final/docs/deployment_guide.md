@@ -20,6 +20,7 @@
    | 04 Language Models | **T4 GPU** (BART summaries, embeddings) |
    | 05 Multilingual | **T4 GPU** (translation; ~40–55 min in a fresh session: loading 4 languages of CC-News took 28–43 min, translation and scoring ~8 min; ~10 min on a rerun in the same runtime. The first cell now pulls the latest code when the runtime is still connected, and asks for a session restart if old code is already loaded) |
    | 06 Conversational Interface | **T4 GPU** (summaries, search vectors) |
+   | 08 Web App | **T4 GPU** recommended; CPU works (~15–20 min first time, mostly loading CC-News; a few minutes with an uploaded build) |
    | 07 System Integration | **T4 GPU** (~35–45 min fresh: ~10 min loading English + Spanish CC-News, ~10 min for the CPU timings) |
 
 3. Run the first cell. It clones the repo, installs `requirements.txt`, downloads the spaCy English model, and asks you to choose `BBC News Train.csv` from your computer.
@@ -76,7 +77,20 @@ Expected: **142 passed**. In Colab: `!python -m pytest -q` after the setup cell.
 
 ## 7. Web app (bonus)
 
-The web app runs **on your own computer** (Gradio, at http://127.0.0.1:7860). Nothing is put online, and it works without a GPU.
+The web app (Gradio) can be started in two ways. Neither puts anything online.
+
+### Option A: in Colab (notebook 08)
+1. Open `notebooks/08_Web_App.ipynb` from the README badge. Choose **Runtime → Change runtime type → T4 GPU**; a CPU works too, but the AI summary is slower.
+2. At the top, choose how to get the app data:
+   - default: build it in the session (~15–20 min, mostly loading CC-News);
+   - `COLLECTION = "bbc"`: no download, ~3–5 min, but no dates for the chat;
+   - `UPLOAD_SAVED_BUILD = True`: upload a `newsbot_app.zip` you saved earlier, a few minutes.
+3. **Runtime → Run all**, and choose `BBC News Train.csv` when asked.
+4. The app appears in the output of section 2, through Colab's private connection (`share=False`, no public link). It runs until the session ends. To stop it earlier, uncomment the cell in section 4.
+5. Optional: `DOWNLOAD_BUILD = True` downloads the app data as `newsbot_app.zip`. Upload it next time in Colab, or unzip it into `data/models/` on your computer to skip the build there.
+
+### Option B: on your own computer
+Runs at http://127.0.0.1:7860. No GPU needed.
 
 **What you need:** Python 3.10–3.12, about 6 GB of free disk space (the libraries plus ~2.5 GB of models, downloaded once) and 8 GB of RAM (16 GB is more comfortable).
 

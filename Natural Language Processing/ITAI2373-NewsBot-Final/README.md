@@ -39,7 +39,7 @@ ITAI2373-NewsBot-Final/
 │   └── utils/                 logging, charts (PNG + interactive HTML), evaluation, export
 ├── app/               local web app: build_data.py (run once), web.py (Gradio page)
 ├── run_app.bat        Windows: double-click to start the web app
-├── notebooks/         01–07, one per part of the system
+├── notebooks/         01–07, one per part of the system; 08 starts the web app in Colab
 ├── tests/             pytest unit and integration tests
 ├── data/              raw / processed / models / results (charts: results/*.png, *.html)
 ├── docs/              technical docs, user guide, API reference, deployment
@@ -59,6 +59,7 @@ ITAI2373-NewsBot-Final/
 | [05_Multilingual_Analysis.ipynb](notebooks/05_Multilingual_Analysis.ipynb) | Multilingual Analysis | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rfox7/Rich_Fox_-_AI-Portfolio/blob/main/Natural%20Language%20Processing/ITAI2373-NewsBot-Final/notebooks/05_Multilingual_Analysis.ipynb) |
 | [06_Conversational_Interface.ipynb](notebooks/06_Conversational_Interface.ipynb) | Conversational Interface | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rfox7/Rich_Fox_-_AI-Portfolio/blob/main/Natural%20Language%20Processing/ITAI2373-NewsBot-Final/notebooks/06_Conversational_Interface.ipynb) |
 | [07_System_Integration.ipynb](notebooks/07_System_Integration.ipynb) | System Integration | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rfox7/Rich_Fox_-_AI-Portfolio/blob/main/Natural%20Language%20Processing/ITAI2373-NewsBot-Final/notebooks/07_System_Integration.ipynb) |
+| [08_Web_App.ipynb](notebooks/08_Web_App.ipynb) | Bonus: starts the web app inside Colab (private to you, no public link) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rfox7/Rich_Fox_-_AI-Portfolio/blob/main/Natural%20Language%20Processing/ITAI2373-NewsBot-Final/notebooks/08_Web_App.ipynb) |
 
 In Colab, run the first cell: it clones this repo, installs everything, and asks you to pick `BBC News Train.csv` from your computer. The CC-News articles download from Hugging Face automatically the first time a notebook loads them.
 
@@ -69,7 +70,7 @@ In Colab, run the first cell: it clones this repo, installs everything, and asks
 **Google Colab**
 1. Click an **Open in Colab** badge in the Notebooks table above.
 2. Run the first cell. It clones the repo, installs everything, and asks for `BBC News Train.csv` (download it from [Kaggle](https://www.kaggle.com/competitions/learn-ai-bbc/data) first).
-3. **Runtime → Run all.** Notebooks 02 and 04–07 need a **T4 GPU** runtime (01 and 03 run on a CPU). Notebook 04 also asks for the [BBC News Summary zip](https://www.kaggle.com/datasets/pariza/bbc-news-summary).
+3. **Runtime → Run all.** Notebooks 02 and 04–08 need a **T4 GPU** runtime (08 also works on a CPU, just slower) (01 and 03 run on a CPU). Notebook 04 also asks for the [BBC News Summary zip](https://www.kaggle.com/datasets/pariza/bbc-news-summary).
 
 **Locally**
 ```bash
@@ -79,7 +80,11 @@ pytest                      # run the tests
 jupyter notebook notebooks/
 ```
 
-**Web app (on your computer, no GPU needed)**
+**Web app** - two ways to run it:
+
+*In Colab:* open [notebook 08](notebooks/08_Web_App.ipynb) and choose **Run all**. The app appears inside the notebook, visible only to you (no public link). It takes ~15–20 min the first time, or a few minutes if you upload a build you saved.
+
+*On your computer (no GPU needed):*
 ```bash
 python -m app.build_data    # once: trains and prepares 2,000 news articles (~15-25 min)
 python -m app.web           # opens http://127.0.0.1:7860

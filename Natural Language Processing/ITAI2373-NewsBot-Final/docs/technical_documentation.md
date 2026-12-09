@@ -74,7 +74,7 @@ It grows out of our midterm NewsBot, which classified BBC News articles with 95.
 | Multilingual | `src/multilingual/` | 11 | Language detection (confidence, reliable flag, accuracy report), MarianMT translation in chunks, back-translation quality (BLEU, chrF, embedding similarity), cross-language comparison, cultural context, the same story in different languages | ✅ |
 | Conversation | `src/conversation/` | 12 | Intent classifier, question details, follow-ups, two-part questions, reply templates | ✅ |
 | Charts | `src/utils/visualization.py` | – | Confusion matrix, tone timeline (unusual weeks circled), topic trends, knowledge graph (sizes scaled to the largest entity; unlinked entities listed underneath). Each also as an interactive plotly page; `save_as` writes PNG/HTML to `data/results/` | ✅ |
-| Local web app | `app/build_data.py`, `app/web.py` | – | Gradio page on your own computer: analyze an article, chat about the news, about; loads a saved build in seconds; no GPU needed | ✅ |
+| Web app | `app/build_data.py`, `app/web.py`, `notebooks/08_Web_App.ipynb` | – | Gradio page with Analyze, Chat and About tabs; runs on your own computer (no GPU needed) or inside Colab (notebook 08, private); loads a saved build in seconds | ✅ |
 
 ---
 
@@ -168,6 +168,7 @@ The Kaggle zip holds every file twice (two nested copies), so the loader keeps o
 | **Collections without categories (CC-News) get predicted ones, marked `category_source = "predicted"`** | Search, insights and conversation all need a category; the report says the categories are predicted. Found when the enhancer crashed on CC-News's empty category column. |
 | **Report saved as JSON (for code), Markdown (for people, with chart links) and CSV (the batch table)** | Each fits a different use: re-loading, reading or pasting into the docs, and spreadsheets. |
 | **Web app runs locally (Gradio on 127.0.0.1, `share=False`) from a saved build** | No hosting account and no online copy of the Kaggle-derived model. Training plus indexing takes 15–25 min, so it's done once (`app/build_data.py`, `NewsBot2System.save()`) and the app loads in seconds. |
+| **Colab version (notebook 08) shows the app inside the notebook with `share=False`** | Gradio uses Colab's own connection, so only the person running the notebook can see it, with no public link. The build can be downloaded as a zip and uploaded next time, or used on a laptop. Run all doesn't stop the app or download anything unless asked (`DOWNLOAD_BUILD`; the stop cell is commented out). |
 | **App defaults suit a CPU: key-sentence summary unless "AI summary" is ticked; translation only for non-English articles** | BART takes ~27 s per article on Colab's CPU (notebook 07); everything else is under a second. Found that the summarizer kept using BART once loaded even when switched off - fixed (`_load` checks the switch first). |
 | **Cultural context in the system uses the knowledge graph's article counts as the English reference** | Without a reference, every place counted as "needs context" (even London). The graph already counts how many English articles mention each name. |
 | **Timing: the batched methods a real run uses, model loading timed separately, slow CPU steps timed on fewer articles and scaled up** | Loading happens once per session, and BART on a CPU would take ~30 min for 100 articles. |

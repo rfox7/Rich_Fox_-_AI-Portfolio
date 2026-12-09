@@ -14,7 +14,7 @@ The project PDF asks for this file in the portfolio repo. Full steps are in [dep
 3. Put `BBC News Train.csv` in `data/raw/`
 4. `pytest` (expect 142 passed), then open the notebooks
 
-**Web app (bonus, runs on your computer, no GPU needed):** after the quick start above:
+**Web app (bonus):** in Colab, open notebook 08 and choose **Run all**: the app appears inside the notebook, visible only to you. Or on your computer (no GPU needed), after the quick start above:
 1. `python -m app.build_data` once (~15–25 min; saves to `data/models/newsbot_app/`)
 2. `python -m app.web`, then open http://127.0.0.1:7860. On Windows you can double-click `run_app.bat` instead.
 

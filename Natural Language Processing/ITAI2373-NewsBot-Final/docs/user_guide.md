@@ -30,8 +30,9 @@
    - **06** – asking NewsBot questions
    - **03** – the main topics and how they change over time
    - **05** – Spanish, German and Italian news: detect, translate, compare, and find the same story in each language
+   - **08** – the web app, inside Colab (see *Using the web app* below)
    - **07** – the full system: analyze any article (in English, Spanish, German or Italian), a batch of 100, a report on the whole collection, a chat, and how fast each step is
-3. For notebooks 02, 04, 05, 06 and 07, switch to a GPU first: **Runtime → Change runtime type → T4 GPU**. It's free and makes the AI models much faster.
+3. For notebooks 02 and 04–08, switch to a GPU first: **Runtime → Change runtime type → T4 GPU**. It's free and makes the AI models much faster.
    - Notebook 04 also asks for the **BBC News Summary** zip. Download it from [Kaggle](https://www.kaggle.com/datasets/pariza/bbc-news-summary) (Download button, top right) and choose it when asked.
 4. Run the first cell. When it asks, choose the file **BBC News Train.csv** from your computer (download it from [Kaggle](https://www.kaggle.com/competitions/learn-ai-bbc/data) first).
 5. Click **Runtime → Run all.** The first run takes a few minutes while it downloads the news and the models.
@@ -91,7 +92,9 @@ The notebooks save their charts in `data/results/`. The **.png** files are pictu
 
 The web app does the same things as the notebooks, in a browser page on your own computer. Nothing is put online, and no GPU is needed.
 
-**Start it:** follow the one-time setup in the [deployment guide, section 7](deployment_guide.md#7-web-app-bonus). After that, start it with `python -m app.web`, or on Windows double-click `run_app.bat`. Your browser opens http://127.0.0.1:7860.
+**Start it**, in either of two ways:
+- **In Colab (nothing to install):** open notebook **08** from the README, switch to a T4 GPU and choose **Runtime → Run all**. Choose `BBC News Train.csv` when asked. After ~15–20 minutes the app appears inside the notebook. Only you can see it. Next time it's quicker: at the end of notebook 08, set `DOWNLOAD_BUILD = True` to save the app data as a zip, then upload it next time with `UPLOAD_SAVED_BUILD = True`.
+- **On your computer:** follow the one-time setup in the [deployment guide, section 7](deployment_guide.md#7-web-app-bonus). After that, start it with `python -m app.web`, or on Windows double-click `run_app.bat`. Your browser opens http://127.0.0.1:7860.
 
 **Analyze an article**
 1. Paste a headline and the article text, or click one of the examples. Spanish, German and Italian articles work too: they're translated to English first, and the translation is shown at the bottom.

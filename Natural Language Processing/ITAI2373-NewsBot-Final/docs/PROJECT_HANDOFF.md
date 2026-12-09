@@ -84,7 +84,7 @@ ITAI2373-NewsBot-Final/
 │   ├── conversation/             intent_classifier.py, intent_examples.py, query_processor.py, response_generator.py (done)
 │   └── utils/                    logger.py, visualization.py, evaluation.py, export.py, benchmark.py
 ├── app/                          build_data.py (run once), web.py (local Gradio app); run_app.bat for Windows
-├── notebooks/                    01_Data_Exploration … 07_System_Integration (setup cell + sections + Analysis cell)
+├── notebooks/                    01_Data_Exploration … 07_System_Integration (setup cell + sections + Analysis cell); 08_Web_App (starts the app in Colab)
 ├── tests/                        conftest.py, test_preprocessing.py, test_classification.py, test_ner.py,
 │                                 test_topic_modeling.py, test_integration.py, test_language_models.py
 ├── data/raw (BBC CSV, git-ignored) · data/processed (CC-News cache, git-ignored) · data/models · data/results
@@ -192,6 +192,7 @@ ITAI2373-NewsBot-Final/
 - `app/build_data.py` (run once: train on BBC, index 2,000 English CC-News articles, save to `data/models/newsbot_app/`), `app/web.py` (Gradio: Analyze, Chat, About tabs; 127.0.0.1 only), `run_app.bat` (Windows double-click).
 - `NewsBot2System.save()` / `load()`, and `index_articles(embeddings=, graph=)` so loading doesn't rebuild anything.
 - Fixes along the way: the summarizer kept using BART once loaded even when switched off; cultural context in the system now uses the knowledge graph's English article counts (London is no longer "needs context").
+- **Notebook 08 (Dec 8):** the second way to start the app, inside Colab (private, `share=False`). It builds the app data in the session or uploads a saved `newsbot_app.zip`, and can download the build. Dry-run here: build, load in 1 s, page serves, upload works for both zip layouts. **Not yet run in Colab.**
 - `tests/test_web_app.py` (8 tests). Tested here with stand-in models: build 141 s (BBC collection), load 0.5 s, the page serves.
 - **Works on Rich's laptop (Windows 11, CPU only, Python 3.12, Dec 8):** built from 2,000 CC-News articles (ensemble classifier, 5,547 names in the graph), and the app runs. Setup notes: Python 3.14 was the only version installed, so 3.12 was added with `py install 3.12`. Smart App Control blocked pip.exe and SciPy's DLLs until it was turned off. Both are now in the deployment guide's troubleshooting.
 - **Docs:** finish TODOs in README/technical doc/user guide; **executive summary** (business value, ROI, use cases, competitor comparison); demo videos; **reflective journal** (~3 pages); **slides** (15–20 with speaker notes, each member's part marked); individual contributions.
