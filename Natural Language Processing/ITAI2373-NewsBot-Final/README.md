@@ -41,7 +41,7 @@ ITAI2373-NewsBot-Final/
 ├── tests/             pytest unit and integration tests
 ├── data/              raw / processed / models / results (charts: results/*.png, *.html)
 ├── docs/              technical docs, user guide, API reference, deployment
-└── reports/           technical documentation PDF (FP_TechnicalDoc_RichFox_SanchezFox_ITAI2373.pdf), executive summary, slides
+└── reports/           technical documentation and executive summary PDFs (FP_TechnicalDoc_…, FP_ExecutiveSummary_…), slides
 ```
 
 ---
@@ -67,6 +67,7 @@ In Colab, run the first cell: it clones this repo, installs everything, and asks
 
 | Document | For |
 |---|---|
+| [Executive summary](reports/executive_summary.md) ([PDF](reports/FP_ExecutiveSummary_RichFox_SanchezFox_ITAI2373.pdf)) | Managers: the problem, use cases, estimated time and cost savings, comparison with existing tools |
 | [User guide](docs/user_guide.md) | Anyone: how to open and use NewsBot, what each result means, example questions, FAQ |
 | [Technical documentation](docs/technical_documentation.md) ([PDF](reports/FP_TechnicalDoc_RichFox_SanchezFox_ITAI2373.pdf)) | Architecture, design choices, installation, settings, evaluation results, limitations |
 | [API reference](docs/api_reference.md) | Every class, method and function |

@@ -49,3 +49,4 @@ Claude (Anthropic) helped set up the project structure, move midterm code into m
 
 - the two optional search/insight methods: `cluster_similar_content()` (story clusters) and `detect_information_gaps()` (what coverage is missing), with their tests
 - the notebook Analysis sections and most of the documentation, from our runs' results
+- the executive summary draft (`reports/executive_summary.md`): competitor prices and wage figures from public sources (cited in the report), savings worked out from our measured timings and stated assumptions
