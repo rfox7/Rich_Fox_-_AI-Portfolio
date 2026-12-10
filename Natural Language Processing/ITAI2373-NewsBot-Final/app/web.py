@@ -291,7 +291,7 @@ def build_ui(bot):
 
     import gradio as gr
 
-    chatbot_kwargs = {"height": 460, "label": "NewsBot"}
+    chatbot_kwargs = {"height": "70vh", "label": "NewsBot"}  # about 70% of the window height
     if "type" in inspect.signature(gr.Chatbot.__init__).parameters:
         chatbot_kwargs["type"] = "messages"     # Gradio 4/5; Gradio 6 uses messages anyway
 

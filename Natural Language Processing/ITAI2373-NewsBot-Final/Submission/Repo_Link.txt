@@ -1,0 +1,6 @@
+NewsBot 2.0 - ITAI 2373 Final Project - Group SanchezFox (Sergio Sanchez & Richard Fox)
+
+GitHub repository (project folder):
+https://github.com/rfox7/Rich_Fox_-_AI-Portfolio/tree/main/Natural%20Language%20Processing/ITAI2373-NewsBot-Final
+
+Web app: runs locally (run_app.bat) or in Google Colab (notebooks/08_Web_App.ipynb); no hosted link.

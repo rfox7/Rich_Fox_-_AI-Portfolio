@@ -26,22 +26,28 @@ NewsBot 2.0 builds on our [midterm NewsBot](../../ITAI2373-NewsBot-Midterm) (95.
 
 ```
 ITAI2373-NewsBot-Final/
+├── README.md          this page
+├── requirements.txt   Python packages
+├── run_app.bat        Windows: double-click to start the web app
 ├── config/            settings.py (all settings), api_keys_template.txt
 ├── src/
-│   ├── newsbot_system.py      NewsBot2System - connects every module (analyze, batch, report, chat)
-│   ├── data_processing/       cleaning, TF-IDF features, data checks
-│   ├── analysis/              classifier, sentiment, NER, topic modeling
-│   ├── language_models/       summaries, embeddings/search, content enhancement
+│   ├── newsbot_system.py      NewsBot2System - connects every module (analyze, batch, report, chat, save/load)
+│   ├── data_processing/       data checks and loaders, text cleaning, TF-IDF features
+│   ├── analysis/              classifier, sentiment and emotions, names and knowledge graph, topic modeling
+│   ├── language_models/       summaries, embeddings/search/story groups, content enhancement and coverage gaps
 │   ├── multilingual/          language detection, translation, cross-language analysis
-│   ├── conversation/          intents, query handling, responses
-│   └── utils/                 logging, charts (PNG + interactive HTML), evaluation, export
-├── app/               local web app: build_data.py (run once), web.py (Gradio page)
-├── run_app.bat        Windows: double-click to start the web app
+│   ├── conversation/          intents (with example questions), query handling, responses
+│   └── utils/                 logging, charts, evaluation scores, export, speed benchmark
+├── app/               local web app: build_data.py (builds its data once), web.py (Gradio page)
 ├── notebooks/         01–07, one per part of the system; 08 starts the web app in Colab
-├── tests/             pytest unit and integration tests
-├── data/              raw / processed / models / results (charts: results/*.png, *.html)
-├── docs/              technical docs, user guide, API reference, deployment
-└── reports/           technical documentation and executive summary PDFs (FP_TechnicalDoc_…, FP_ExecutiveSummary_…), slides
+├── tests/             pytest unit and integration tests (147, none skipped)
+├── data/              raw / processed / models (local only, not in GitHub) and results/ (charts, CSVs)
+├── docs/              technical docs, API reference, user guide, deployment, contributions,
+│   │                  presentation and reflective journal (Markdown)
+│   └── images/        charts and app screenshots used by docs/presentation.md
+├── reports/           final files: technical doc, executive summary, slides, reflective journal
+│                      (FP_…_ITAI2373 names) and the scripts that build the PDFs
+└── Submission/        local folder with each person's Canvas copies (not part of the project code)
 ```
 
 ---
@@ -73,6 +79,8 @@ In Colab, run the first cell: it clones this repo, installs everything, and asks
 | [API reference](docs/api_reference.md) | Every class, method and function |
 | [Deployment guide](docs/deployment_guide.md) | Installing and running: Colab, your own computer, the web app |
 | [Individual contributions](docs/individual_contributions.md) | Who did what, and what the AI helped with |
+| [Presentation](docs/presentation.md) ([slides](reports/FP_Presentation_RichFox_SanchezFox_ITAI2373.pptx)) | The 18-slide final presentation with speaker notes and app screenshots |
+| [Reflective journal](docs/reflective_journal.md) ([PDF](reports/FP_ReflectiveJournal_RichFox_SanchezFox_ITAI2373.pdf)) | What each of us worked on, the challenges, what we learned and would do differently |
 
 ---
 
