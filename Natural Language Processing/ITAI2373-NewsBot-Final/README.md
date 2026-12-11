@@ -44,7 +44,8 @@ ITAI2373-NewsBot-Final/
 ├── data/              raw / processed / models (local only, not in GitHub) and results/ (charts, CSVs)
 ├── docs/              technical docs, API reference, user guide, deployment, contributions,
 │   │                  presentation and reflective journal (Markdown)
-│   └── images/        charts and app screenshots used by docs/presentation.md
+│   ├── images/        charts and app screenshots used by docs/presentation.md
+│   └── videos/        three short demo videos of the web app (linked from the user guide)
 ├── reports/           final files: technical doc, executive summary, slides, reflective journal
 │                      (FP_…_ITAI2373 names) and the scripts that build the PDFs
 └── Submission/        local folder with each person's Canvas copies (not part of the project code)
@@ -74,7 +75,7 @@ In Colab, run the first cell: it clones this repo, installs everything, and asks
 | Document | For |
 |---|---|
 | [Executive summary](reports/executive_summary.md) ([PDF](reports/FP_ExecutiveSummary_RichFox_SanchezFox_ITAI2373.pdf)) | Managers: the problem, use cases, estimated time and cost savings, comparison with existing tools |
-| [User guide](docs/user_guide.md) | Anyone: how to open and use NewsBot, what each result means, example questions, FAQ |
+| [User guide](docs/user_guide.md) ([demo videos](docs/user_guide.md#demo-videos)) | Anyone: how to open and use NewsBot, what each result means, example questions, FAQ, three short videos of the web app |
 | [Technical documentation](docs/technical_documentation.md) ([PDF](reports/FP_TechnicalDoc_RichFox_SanchezFox_ITAI2373.pdf)) | Architecture, design choices, installation, settings, evaluation results, limitations |
 | [API reference](docs/api_reference.md) | Every class, method and function |
 | [Deployment guide](docs/deployment_guide.md) | Installing and running: Colab, your own computer, the web app |

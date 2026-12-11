@@ -1,6 +1,6 @@
 # NewsBot 2.0 – User Guide
 
-> For people who aren't programmers. You don't need to write any code: open a notebook and press **Run all**, or use the web app.
+> For people who aren't programmers. You don't need to write any code: open a notebook and press **Run all**, or use the web app. Short [demo videos](#demo-videos) show the web app in action.
 
 ## What NewsBot can do for you
 
@@ -23,6 +23,18 @@
 - **Analyze 100 articles at once** and write a report with charts.
 - **Group similar stories** and **spot gaps in the coverage** of a topic (websites, languages or months that never cover it, or coverage that's all positive or all negative).
 - **Do all of this in a simple web page,** in Colab or on your own computer.
+
+## Demo videos
+
+Three short screen recordings of the web app, made on a Windows laptop with no GPU. Click a link to open the video on GitHub (or download it).
+
+| Video | Length | What it shows |
+|---|---|---|
+| [1. Analyze an article](videos/demo_1_analyze.mp4) | 1:49 | The Houston Astros example: category and how sure NewsBot is, tone and emotion, names highlighted in the text, who did what, similar articles and Wikipedia background. Then a Spanish article about OPEC: detected as Spanish, translated, analyzed in English, with names that may need explaining. |
+| [2. Chat about the news](videos/demo_2_chat.mp4) | 1:33 | "Show me positive tech news from this week", the follow-ups "What about last month?" and "Only the negative ones", a two-part question, and **New conversation**. |
+| [3. Explore the collection](videos/demo_3_explore.mp4) | 1:08 | **Group stories** sorting 2,000 articles into 8 groups, then **Find gaps** for "electric cars". |
+
+For step-by-step help with each screen, see [Using the web app](#using-the-web-app).
 
 ## Getting started
 
@@ -127,7 +139,7 @@ The web app does the same things as the notebooks, in a browser page on your own
 **Analyze an article**
 1. Paste a headline and the article text, or click one of the examples. Spanish, German and Italian articles work too: they're translated to English first, and the translation is shown at the bottom.
 2. Choose the extras:
-   - **AI summary:** a summary written by BART. On a laptop without a GPU it takes ~10–15 s. Unticked, you get the article's key sentences instantly.
+   - **AI summary:** a summary written by BART. On a laptop without a GPU the whole analysis then takes about 1–1½ minutes (only a few seconds in Colab with a GPU). Unticked, you get the article's key sentences instantly.
    - **Emotions:** joy, anger, fear and so on, in about half a second.
    - **Wikipedia background:** a short description of the main names (needs internet).
 3. Click **Analyze**. You get the language, the category with how sure NewsBot is (a ⚠️ means "best guess"), the tone, the emotion, the main topics, a summary, the names highlighted in the text, who did what, similar articles from the collection, and names that may need explaining.
